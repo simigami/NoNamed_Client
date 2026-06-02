@@ -84,10 +84,33 @@ void ANN_CharacterBase::ApplyMeshContext(const FNN_ObjectMeshContext& OutMesh) c
 {
 	if (USkeletalMeshComponent* CharacterMesh = GetMesh())
 	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("[MeshDebug][%s] ApplyMeshContext Begin NetMode=%d Role=%d Local=%d Auth=%d IncomingSkeletal=%s CurrentMesh=%s CurrentVis=%d"),
+			*GetNameSafe(this),
+			(int32)GetNetMode(),
+			(int32)GetLocalRole(),
+			IsLocallyControlled() ? 1 : 0,
+			HasAuthority() ? 1 : 0,
+			*GetNameSafe(OutMesh.SkeletalMesh),
+			*GetNameSafe(CharacterMesh->GetSkeletalMeshAsset()),
+			CharacterMesh->IsVisible() ? 1 : 0);
+
 		if (OutMesh.SkeletalMesh)
 		{
 			CharacterMesh->SetSkeletalMesh(OutMesh.SkeletalMesh);
 			CharacterMesh->SetVisibility(false);
+
+			UE_LOG(LogTemp, Warning,
+				TEXT("[MeshDebug][%s] ApplyMeshContext Applied SetMesh=%s NewVis=%d"),
+				*GetNameSafe(this),
+				*GetNameSafe(CharacterMesh->GetSkeletalMeshAsset()),
+				CharacterMesh->IsVisible() ? 1 : 0);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning,
+				TEXT("[MeshDebug][%s] ApplyMeshContext Skipped (IncomingSkeletal is null)"),
+				*GetNameSafe(this));
 		}
 	}
 }
@@ -96,12 +119,36 @@ void ANN_CharacterBase::ApplyCharacterMeshTransform(const FNN_ObjectMeshTransfor
 {
 	if (USkeletalMeshComponent* CharacterMesh = GetMesh())
 	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("[MeshDebug][%s] ApplyCharacterMeshTransform Begin NetMode=%d Role=%d Local=%d Auth=%d BeforeVis=%d CurrentMesh=%s RelLoc=%s RelRot=%s"),
+			*GetNameSafe(this),
+			(int32)GetNetMode(),
+			(int32)GetLocalRole(),
+			IsLocallyControlled() ? 1 : 0,
+			HasAuthority() ? 1 : 0,
+			CharacterMesh->IsVisible() ? 1 : 0,
+			*GetNameSafe(CharacterMesh->GetSkeletalMeshAsset()),
+			*MeshTransformContext.RelativeLocation.ToString(),
+			*MeshTransformContext.RelativeRotation.ToString());
+
 		CharacterMesh->SetRelativeLocation(MeshTransformContext.RelativeLocation);
 		CharacterMesh->SetRelativeRotation(MeshTransformContext.RelativeRotation);
 
 		if (CharacterMesh->GetSkeletalMeshAsset())
 		{
 			CharacterMesh->SetVisibility(true);
+			UE_LOG(LogTemp, Warning,
+				TEXT("[MeshDebug][%s] ApplyCharacterMeshTransform VisibleOn (Mesh=%s NewVis=%d)"),
+				*GetNameSafe(this),
+				*GetNameSafe(CharacterMesh->GetSkeletalMeshAsset()),
+				CharacterMesh->IsVisible() ? 1 : 0);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning,
+				TEXT("[MeshDebug][%s] ApplyCharacterMeshTransform MeshMissing (NewVis=%d)"),
+				*GetNameSafe(this),
+				CharacterMesh->IsVisible() ? 1 : 0);
 		}
 	}
 }

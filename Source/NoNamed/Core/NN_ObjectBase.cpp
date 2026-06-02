@@ -49,6 +49,12 @@ AActor* UNN_ObjectBase::SpawnIntoWorld(UWorld* World, const FTransform& SpawnTra
 {
 	if (!World || !ShouldSpawnIntoWorld())
 	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("[SpawnDebug][%s] SpawnIntoWorld Abort World=%d ShouldSpawn=%d DataAsset=%s"),
+			*GetNameSafe(this),
+			World ? 1 : 0,
+			ShouldSpawnIntoWorld() ? 1 : 0,
+			*GetNameSafe(DataAsset));
 		return nullptr;
 	}
 
@@ -57,8 +63,20 @@ AActor* UNN_ObjectBase::SpawnIntoWorld(UWorld* World, const FTransform& SpawnTra
 	TSubclassOf<AActor> ActorClass = DataAsset->ActorClassToSpawn;
 	if (!ActorClass)
 	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("[SpawnDebug][%s] SpawnIntoWorld Abort ActorClassToSpawn is null"),
+			*GetNameSafe(this));
 		return nullptr;
 	}
+
+	UE_LOG(LogTemp, Warning,
+		TEXT("[SpawnDebug][%s] SpawnIntoWorld Begin ActorClass=%s Mesh.Static=%s Mesh.Skeletal=%s Loc=%s Rot=%s"),
+		*GetNameSafe(this),
+		*GetNameSafe(ActorClass.Get()),
+		*GetNameSafe(Context.Mesh.StaticMesh),
+		*GetNameSafe(Context.Mesh.SkeletalMesh),
+		*SpawnTransform.GetLocation().ToString(),
+		*SpawnTransform.GetRotation().Rotator().ToString());
 
 	AActor* NewActor = World->SpawnActorDeferred<AActor>(
 		ActorClass,
@@ -69,11 +87,22 @@ AActor* UNN_ObjectBase::SpawnIntoWorld(UWorld* World, const FTransform& SpawnTra
 
 	if (!NewActor)
 	{
+		UE_LOG(LogTemp, Error,
+			TEXT("[SpawnDebug][%s] SpawnIntoWorld SpawnActorDeferred failed ActorClass=%s"),
+			*GetNameSafe(this),
+			*GetNameSafe(ActorClass.Get()));
 		return nullptr;
 	}
 
 	OnSpawnedActorCreated(NewActor, Context);
 	NewActor->FinishSpawning(SpawnTransform);
+
+	UE_LOG(LogTemp, Warning,
+		TEXT("[SpawnDebug][%s] SpawnIntoWorld Success Actor=%s Replicated=%d Owner=%s"),
+		*GetNameSafe(this),
+		*GetNameSafe(NewActor),
+		NewActor->GetIsReplicated() ? 1 : 0,
+		*GetNameSafe(NewActor->GetOwner()));
 
 	SpawnedActor = NewActor;
 	return NewActor;

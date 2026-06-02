@@ -1,6 +1,7 @@
 #include "NN_CharacterObjectBase.h"
 
 #include "NN_CharacterBase.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "NoNamed/Data/NN_CharacterDataAsset.h"
 
@@ -105,8 +106,30 @@ void UNN_CharacterObjectBase::ContextSetting(ANN_CharacterBase* Character, const
 
 	FNN_CharacterObjectSpawnContext ObjectContext;
 	AssembleCharacterSpawnContext(ObjectContext);
+
+	UE_LOG(LogTemp, Warning,
+		TEXT("[SpawnDebug][%s] ContextSetting BeforeApply Char=%s Mesh.Static=%s Mesh.Skeletal=%s AnimClass=%s MeshTransformLoc=%s MeshTransformRot=%s RuntimeCtx=%d"),
+		*GetNameSafe(this),
+		*GetNameSafe(Character),
+		*GetNameSafe(ObjectContext.Mesh.StaticMesh),
+		*GetNameSafe(ObjectContext.Mesh.SkeletalMesh),
+		*GetNameSafe(ObjectContext.Animation.AnimBlueprintClass.Get()),
+		*ObjectContext.MeshTransform.RelativeLocation.ToString(),
+		*ObjectContext.MeshTransform.RelativeRotation.ToString(),
+		RuntimeCtx ? 1 : 0);
 	
 	Character->ApplySpawnContext(ObjectContext);
+
+	if (USkeletalMeshComponent* CharacterMesh = Character->GetMesh())
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("[SpawnDebug][%s] ContextSetting AfterApply Char=%s MeshAsset=%s Visible=%d"),
+			*GetNameSafe(this),
+			*GetNameSafe(Character),
+			*GetNameSafe(CharacterMesh->GetSkeletalMeshAsset()),
+			CharacterMesh->IsVisible() ? 1 : 0);
+	}
+
 	if (RuntimeCtx)
 	{
 		AssembleRuntimeSpawnContext(Character, *RuntimeCtx);
