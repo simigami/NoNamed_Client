@@ -59,8 +59,7 @@ void UNN_CharacterObjectBase::AssembleCharacterSpawnContext(FNN_CharacterObjectS
 	
 	if (const UNN_CharacterDataAsset* CharacterData = Cast<UNN_CharacterDataAsset>(DataAsset))
 	{
-		OutContext.Animation = CharacterData->AnimationContext;
-		OutContext.MeshTransform = CharacterData->MeshTransformContext;
+		OutContext.AnimationCtx = CharacterData->AnimationContext;
 	}
 }
 
@@ -108,14 +107,14 @@ void UNN_CharacterObjectBase::ContextSetting(ANN_CharacterBase* Character, const
 	AssembleCharacterSpawnContext(ObjectContext);
 
 	UE_LOG(LogTemp, Warning,
-		TEXT("[SpawnDebug][%s] ContextSetting BeforeApply Char=%s Mesh.Static=%s Mesh.Skeletal=%s AnimClass=%s MeshTransformLoc=%s MeshTransformRot=%s RuntimeCtx=%d"),
+		TEXT("[SpawnDebug][%s] ContextSetting BeforeApply Char=%s MeshCtx.Static=%s MeshCtx.Skeletal=%s AnimClass=%s MeshTransformLoc=%s MeshTransformRot=%s RuntimeCtx=%d"),
 		*GetNameSafe(this),
 		*GetNameSafe(Character),
-		*GetNameSafe(ObjectContext.Mesh.StaticMesh),
-		*GetNameSafe(ObjectContext.Mesh.SkeletalMesh),
-		*GetNameSafe(ObjectContext.Animation.AnimBlueprintClass.Get()),
-		*ObjectContext.MeshTransform.RelativeLocation.ToString(),
-		*ObjectContext.MeshTransform.RelativeRotation.ToString(),
+		*GetNameSafe(ObjectContext.MeshCtx.StaticMesh),
+		*GetNameSafe(ObjectContext.MeshCtx.SkeletalMesh),
+		*GetNameSafe(ObjectContext.AnimationCtx.AnimBlueprintClass.Get()),
+		*ObjectContext.MeshCtx.RelativeLocation.ToString(),
+		*ObjectContext.MeshCtx.RelativeRotation.ToString(),
 		RuntimeCtx ? 1 : 0);
 	
 	Character->ApplySpawnContext(ObjectContext);

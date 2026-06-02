@@ -70,11 +70,11 @@ AActor* UNN_ObjectBase::SpawnIntoWorld(UWorld* World, const FTransform& SpawnTra
 	}
 
 	UE_LOG(LogTemp, Warning,
-		TEXT("[SpawnDebug][%s] SpawnIntoWorld Begin ActorClass=%s Mesh.Static=%s Mesh.Skeletal=%s Loc=%s Rot=%s"),
+		TEXT("[SpawnDebug][%s] SpawnIntoWorld Begin ActorClass=%s MeshCtx.Static=%s MeshCtx.Skeletal=%s Loc=%s Rot=%s"),
 		*GetNameSafe(this),
 		*GetNameSafe(ActorClass.Get()),
-		*GetNameSafe(Context.Mesh.StaticMesh),
-		*GetNameSafe(Context.Mesh.SkeletalMesh),
+		*GetNameSafe(Context.MeshCtx.StaticMesh),
+		*GetNameSafe(Context.MeshCtx.SkeletalMesh),
 		*SpawnTransform.GetLocation().ToString(),
 		*SpawnTransform.GetRotation().Rotator().ToString());
 

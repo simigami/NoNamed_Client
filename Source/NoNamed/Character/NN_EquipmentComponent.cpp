@@ -187,23 +187,10 @@ void UNN_EquipmentComponent::AttachWeaponActor(UNN_WeaponObjectBase* Weapon)
 
 	if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
 	{
-		UE_LOG(LogTemp, Warning,
-			TEXT("[WeaponDebug][%s] AttachWeaponActor Begin Character=%s Weapon=%s SpawnedActor=%s"),
-			*GetNameSafe(this),
-			*GetNameSafe(Character),
-			*GetNameSafe(Weapon),
-			*GetNameSafe(Weapon->SpawnedActor));
-
 		// Spawn the actor if it doesn't exist yet
 		if (!Weapon->SpawnedActor)
 		{
 			Weapon->SpawnIntoWorld(GetWorld(), Character->GetActorTransform());
-			UE_LOG(LogTemp, Warning,
-				TEXT("[WeaponDebug][%s] AttachWeaponActor SpawnAttempt Character=%s Weapon=%s SpawnedActor=%s"),
-				*GetNameSafe(this),
-				*GetNameSafe(Character),
-				*GetNameSafe(Weapon),
-				*GetNameSafe(Weapon->SpawnedActor));
 		}
 
 		if (AActor* WeaponActor = Weapon->SpawnedActor)
@@ -214,23 +201,10 @@ void UNN_EquipmentComponent::AttachWeaponActor(UNN_WeaponObjectBase* Weapon)
 			const UNN_WeaponDataAsset* WeaponData = Cast<UNN_WeaponDataAsset>(Weapon->DataAsset);
 			const FName SocketName = WeaponData ? WeaponData->AttachSocketName : NAME_None;
 			USkeletalMeshComponent* CharacterMesh = Character->GetMesh();
-			UE_LOG(LogTemp, Warning,
-				TEXT("[WeaponDebug][%s] AttachWeaponActor PreAttach Actor=%s Replicated=%d Owner=%s Socket=%s Mesh=%s"),
-				*GetNameSafe(this),
-				*GetNameSafe(WeaponActor),
-				WeaponActor->GetIsReplicated() ? 1 : 0,
-				*GetNameSafe(WeaponActor->GetOwner()),
-				*SocketName.ToString(),
-				*GetNameSafe(CharacterMesh));
 
 			if (SocketName != NAME_None && CharacterMesh && CharacterMesh->DoesSocketExist(SocketName))
 			{
 				WeaponActor->AttachToComponent(CharacterMesh, FAttachmentTransformRules::SnapToTargetIncludingScale, SocketName);
-				UE_LOG(LogTemp, Warning,
-					TEXT("[WeaponDebug][%s] AttachWeaponActor AttachedToSocket Actor=%s Socket=%s"),
-					*GetNameSafe(this),
-					*GetNameSafe(WeaponActor),
-					*SocketName.ToString());
 				return;
 			}
 
@@ -241,14 +215,6 @@ void UNN_EquipmentComponent::AttachWeaponActor(UNN_WeaponObjectBase* Weapon)
 			WeaponActor->SetActorRotation(Character->GetActorRotation());
 
 			UE_LOG(LogTemp, Warning, TEXT("UNN_EquipmentComponent::AttachWeaponActor - Weapon '%s' has no valid AttachSocketName. Using fallback location."),
-				*GetNameSafe(Weapon));
-		}
-		else
-		{
-			UE_LOG(LogTemp, Error,
-				TEXT("[WeaponDebug][%s] AttachWeaponActor FailedToSpawn Character=%s Weapon=%s"),
-				*GetNameSafe(this),
-				*GetNameSafe(Character),
 				*GetNameSafe(Weapon));
 		}
 	}

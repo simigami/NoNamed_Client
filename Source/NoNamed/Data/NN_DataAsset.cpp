@@ -3,8 +3,8 @@
 
 void UNN_DataAsset::BuildSpawnContext(FNN_ObjectSpawnContext& OutContext) const
 {
-	OutContext.Identity = Identity;
-	OutContext.Mesh = Mesh;
+	OutContext.IdentityCtx = Identity;
+	OutContext.MeshCtx = Mesh;
 }
 
 UNN_ObjectBase* UNN_DataAsset::CreateInstance(UObject* Outer)

@@ -9,19 +9,6 @@
 class UAnimInstance;
 class UAnimMontage;
 
-/** Relative transform for a spawned object's mesh component */
-USTRUCT(BlueprintType)
-struct FNN_ObjectMeshTransformContext
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh")
-	FVector RelativeLocation = FVector(0.0f, 0.0f, -90.0f);
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh")
-	FRotator RelativeRotation = FRotator(0.0f, -90.0f, 0.0f);
-};
-
 /** Animation-related settings for a character */
 USTRUCT(BlueprintType)
 struct FNN_CharacterAnimationContext
@@ -48,10 +35,7 @@ struct FNN_CharacterObjectSpawnContext :  public FNN_ObjectSpawnContext
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawn|Animation")
-	FNN_CharacterAnimationContext Animation;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawn|Mesh")
-	FNN_ObjectMeshTransformContext MeshTransform;
+	FNN_CharacterAnimationContext AnimationCtx;
 };
 
 /**
@@ -66,10 +50,6 @@ public:
 	/** Character animation set */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	FNN_CharacterAnimationContext AnimationContext;
-
-	/** Skeletal mesh relative transform */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Visual")
-	FNN_ObjectMeshTransformContext MeshTransformContext;
-
+	
 	virtual UNN_ObjectBase* CreateInstance(UObject* Outer) override;
 };

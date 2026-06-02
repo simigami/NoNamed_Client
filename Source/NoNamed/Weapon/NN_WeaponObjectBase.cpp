@@ -5,6 +5,17 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
+#include "Net/UnrealNetwork.h"
+
+void UNN_WeaponObjectBase::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	
+	DOREPLIFETIME(UNN_WeaponObjectBase, bCanFireWeapon);
+	DOREPLIFETIME(UNN_WeaponObjectBase, bCanReload);
+	DOREPLIFETIME(UNN_WeaponObjectBase, CurrentAmmo);
+	DOREPLIFETIME(UNN_WeaponObjectBase, MaxReserveAmmo);
+}
 
 void UNN_WeaponObjectBase::SetDataAsset(UNN_DataAsset* InDataAsset)
 {
@@ -317,7 +328,40 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 		Params.AddIgnoredActor(Character);
 	}
 
-	World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);
+	World->LineTraceSingleByChannel(Hit, Start, End, ECC_Pawn, Params);
+
+	if (Hit.bBlockingHit)
+	{
+		if (ACharacter* HitCharacter = Cast<ACharacter>(Hit.GetActor()))
+		{
+			if (USkeletalMeshComponent* HitMesh = HitCharacter->GetMesh())
+			{
+				UE_LOG(LogTemp, Warning,
+					TEXT("[CombatDebug][%s] LineTraceHitCharacter Target=%s Comp=%s Bone=%s Impact=%s MeshWorldLoc=%s MeshRelLoc=%s MeshRelRot=%s"),
+					*GetNameSafe(this),
+					*GetNameSafe(HitCharacter),
+					*GetNameSafe(Hit.GetComponent()),
+					*Hit.BoneName.ToString(),
+					*Hit.ImpactPoint.ToString(),
+					*HitMesh->GetComponentLocation().ToString(),
+					*HitMesh->GetRelativeLocation().ToString(),
+					*HitMesh->GetRelativeRotation().ToString());
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning,
+					TEXT("[CombatDebug][%s] LineTraceHitCharacter Target=%s Impact=%s Mesh=None"),
+					*GetNameSafe(this),
+					*GetNameSafe(HitCharacter),
+					*Hit.ImpactPoint.ToString());
+			}
+		}
+	}
 
 	DrawDebugLine(World, Start, Hit.bBlockingHit ? Hit.ImpactPoint : End, FColor::Red, false, 0.1f, 0, 2.0f);
+}
+
+void UNN_WeaponObjectBase::OnRep_AmmoChanged()
+{
+	
 }

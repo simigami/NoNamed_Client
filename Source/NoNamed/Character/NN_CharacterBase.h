@@ -17,6 +17,31 @@ class UAnimInstance;
 class UAnimMontage;
 class UNN_InventoryComponent;
 class UNN_EquipmentComponent;
+class USkeletalMesh;
+
+USTRUCT()
+struct FNN_CharacterVisualRepState
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<USkeletalMesh> SkeletalMesh = nullptr;
+
+	UPROPERTY()
+	TSubclassOf<UAnimInstance> AnimBlueprintClass = nullptr;
+
+	UPROPERTY()
+	FVector MeshRelativeLocation = FVector::ZeroVector;
+
+	UPROPERTY()
+	FRotator MeshRelativeRotation = FRotator::ZeroRotator;
+
+	UPROPERTY()
+	bool bMeshVisible = false;
+
+	UPROPERTY()
+	uint8 Revision = 0;
+};
 
 /**
  * Base class for all characters (player, AI, etc.).
@@ -29,6 +54,8 @@ class NONAMED_API ANN_CharacterBase : public ACharacter, public INN_ObjectActorI
 
 public:
 	ANN_CharacterBase();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
@@ -71,10 +98,8 @@ public:
 	virtual void ApplyCharacterAnimation(const FNN_CharacterAnimationContext& AnimContext);
 	virtual void ApplyAnimationContext(const FNN_CharacterAnimationContext& AnimContext);
 
-	/** Applies skeletal mesh relative transform; shows mesh after transform is set */
-	virtual void ApplyCharacterMeshTransform(const FNN_ObjectMeshTransformContext& MeshTransformContext);
-
 protected:
+	virtual void BeginPlay() override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
 	void Move(const FInputActionValue& Value);
@@ -86,5 +111,32 @@ protected:
 	void Reload();
 
 	void ApplyIdentityContext(const FNN_ObjectIdentityContext& Identity);
-	void ApplyMeshContext(const FNN_ObjectMeshContext& Mesh) const;
+	void ApplyMeshContext(const FNN_ObjectMeshContext& Mesh);
+	
+	// Networks
+	// TODO : Going to RPC only twice
+	// 1. When Mouse Click Started
+	// 2. When Mouse Click Ended
+protected:
+	UFUNCTION(Server, Reliable)
+	void ServerStartFire();
+
+	UFUNCTION(Server, Reliable)
+	void ServerStopFire();
+	
+	// Reload is unstoppable
+	UFUNCTION(Server, Reliable)
+	void ServerStartReload();
+
+	void HandleStartFire();
+	void HandleStopFire();
+	void HandleStartReload();
+	
+	void ApplyReplicatedVisualState();
+
+	UFUNCTION()
+	void OnRep_CharacterVisualState();
+
+	UPROPERTY(ReplicatedUsing = OnRep_CharacterVisualState, VisibleInstanceOnly, Category = "Replication|Visual")
+	FNN_CharacterVisualRepState RepVisualState;
 };
