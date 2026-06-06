@@ -15,6 +15,7 @@ class NONAMED_API UNN_WeaponObjectBase : public UNN_ItemObjectBase, public INN_C
 	GENERATED_BODY()
 
 public:
+	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void SetDataAsset(UNN_DataAsset* InDataAsset) override;
 
 	UFUNCTION(BlueprintPure, Category = "Weapon")
@@ -46,17 +47,21 @@ protected:
 	void TryFireShot();
 	void ExecuteLineTrace();
 	
-	UPROPERTY(VisibleAnywhere, Category = "Weapon|State")
+	UPROPERTY(VisibleAnywhere, Replicated, Category = "Weapon|State")
 	bool bCanFireWeapon = true;
 	
-	UPROPERTY(VisibleAnywhere, Category = "Weapon|State")
+	UPROPERTY(VisibleAnywhere, Replicated, Category = "Weapon|State")
 	bool bCanReload = true;
 
-	UPROPERTY(VisibleAnywhere, Category = "Weapon|State")
+	UPROPERTY(VisibleAnywhere, ReplicatedUsing=OnRep_AmmoChanged, Category = "Weapon|State")
 	int32 MaxReserveAmmo = 0;
 	
-	UPROPERTY(VisibleAnywhere, Category = "Weapon|State")
+	UPROPERTY(VisibleAnywhere, ReplicatedUsing=OnRep_AmmoChanged, Category = "Weapon|State")
 	int32 CurrentAmmo = 0;
+	
+	// For Execute Delegate for UI Purpoose, etc..
+	UFUNCTION()
+	void OnRep_AmmoChanged();
 
 	UPROPERTY(VisibleAnywhere, Category = "Weapon|State")
 	uint8 SemiAutoShotCount = 0;
@@ -69,4 +74,7 @@ protected:
 
 	FTimerHandle FireTimerHandle;
 	FTimerHandle ReloadTimerHandle;
+	
+	// TODO: Reload Animation + RPC
+protected:
 };

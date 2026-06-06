@@ -22,6 +22,31 @@ class UAnimInstance;
 class UAnimMontage;
 class UNN_InventoryComponent;
 class UNN_EquipmentComponent;
+class USkeletalMesh;
+
+USTRUCT()
+struct FNN_CharacterVisualRepState
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<USkeletalMesh> SkeletalMesh = nullptr;
+
+	UPROPERTY()
+	TSubclassOf<UAnimInstance> AnimBlueprintClass = nullptr;
+
+	UPROPERTY()
+	FVector MeshRelativeLocation = FVector::ZeroVector;
+
+	UPROPERTY()
+	FRotator MeshRelativeRotation = FRotator::ZeroRotator;
+
+	UPROPERTY()
+	bool bMeshVisible = false;
+
+	UPROPERTY()
+	uint8 Revision = 0;
+};
 
 /**
  * Base class for all characters (player, AI, etc.).
@@ -34,13 +59,10 @@ class NONAMED_API ANN_CharacterBase : public ACharacter, public INN_ObjectActorI
 
 public:
 	ANN_CharacterBase();
-
-<<<<<<< Updated upstream
-=======
+	
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	TObjectPtr<UNN_ObjectBase> GetSourceObject() { return SourceObject; };
-
->>>>>>> Stashed changes
+	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
 
@@ -85,10 +107,8 @@ public:
 	void ApplyDamage(int32 X);
 	int32 GetHp() const { return Hp; }
 
-	/** Applies skeletal mesh relative transform; shows mesh after transform is set */
-	virtual void ApplyCharacterMeshTransform(const FNN_ObjectMeshTransformContext& MeshTransformContext);
-
 protected:
+	virtual void BeginPlay() override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
 	void Move(const FInputActionValue& Value);
@@ -100,9 +120,6 @@ protected:
 	void Reload();
 
 	void ApplyIdentityContext(const FNN_ObjectIdentityContext& Identity);
-<<<<<<< Updated upstream
-	void ApplyMeshContext(const FNN_ObjectMeshContext& Mesh) const;
-=======
 	void ApplyMeshContext(const FNN_ObjectMeshContext& Mesh);
 	
 	// Networks
@@ -126,6 +143,7 @@ protected:
 	void HandleStartFire();
 	void HandleStopFire();
 	void HandleStartReload();
+
 	void HandleChangeHp(float X);
 	
 	void ApplyReplicatedVisualState();
@@ -148,5 +166,4 @@ private:
 	
 	UFUNCTION()
 	void OnRepHpChanged();
->>>>>>> Stashed changes
 };

@@ -5,8 +5,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
-<<<<<<< Updated upstream
-=======
+
 #include "Net/UnrealNetwork.h"
 #include "NoNamed/Character/NN_CharacterBase.h"
 #include "NoNamed/Subsystem/NN_CombatSubsystem.h"
@@ -22,7 +21,6 @@ void UNN_WeaponObjectBase::GetLifetimeReplicatedProps(TArray<class FLifetimeProp
 	DOREPLIFETIME(UNN_WeaponObjectBase, CurrentAmmo);
 	DOREPLIFETIME(UNN_WeaponObjectBase, MaxReserveAmmo);
 }
->>>>>>> Stashed changes
 
 void UNN_WeaponObjectBase::SetDataAsset(UNN_DataAsset* InDataAsset)
 {
@@ -354,10 +352,7 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 	{
 		Params.AddIgnoredActor(Character);
 	}
-
-<<<<<<< Updated upstream
-	World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);
-=======
+	
 	World->LineTraceSingleByChannel(Hit, Start, End, ECC_Pawn, Params);
 
 	if (Hit.bBlockingHit)
@@ -416,7 +411,11 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 			}
 		}
 	}
->>>>>>> Stashed changes
-
+	
 	DrawDebugLine(World, Start, Hit.bBlockingHit ? Hit.ImpactPoint : End, FColor::Red, false, 0.1f, 0, 2.0f);
+}
+
+void UNN_WeaponObjectBase::OnRep_AmmoChanged()
+{
+	
 }

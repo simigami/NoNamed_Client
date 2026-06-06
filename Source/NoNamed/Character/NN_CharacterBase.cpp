@@ -14,9 +14,11 @@
 #include "NoNamed/Character/NN_EquipmentComponent.h"
 #include "NoNamed/Item/NN_InventoryComponent.h"
 #include "NoNamed/Weapon/NN_WeaponObjectBase.h"
+#include "Net/UnrealNetwork.h"
 
 ANN_CharacterBase::ANN_CharacterBase()
 {
+	bReplicates = true;
 	PrimaryActorTick.bCanEverTick = false;
 
 	GetCapsuleComponent()->InitCapsuleSize(42.0f, 96.0f);
@@ -57,14 +59,13 @@ ANN_CharacterBase::ANN_CharacterBase()
 	EquipmentComp = CreateDefaultSubobject<UNN_EquipmentComponent>(TEXT("EquipmentComp"));
 }
 
-<<<<<<< Updated upstream
-=======
 void ANN_CharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME_CONDITION_NOTIFY(ANN_CharacterBase, RepVisualState, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME(ANN_CharacterBase, Hp);
+
 }
 
 void ANN_CharacterBase::BeginPlay()
@@ -75,7 +76,6 @@ void ANN_CharacterBase::BeginPlay()
 	ApplyReplicatedVisualState();
 }
 
->>>>>>> Stashed changes
 void ANN_CharacterBase::BindSourceObject(UNN_ObjectBase* InSourceObject)
 {
 	SourceObject = InSourceObject;
@@ -83,15 +83,19 @@ void ANN_CharacterBase::BindSourceObject(UNN_ObjectBase* InSourceObject)
 
 void ANN_CharacterBase::ApplySpawnContext(const FNN_ObjectSpawnContext& Context)
 {
-	ApplyIdentityContext(Context.Identity);
-	ApplyMeshContext(Context.Mesh);
+	ApplyIdentityContext(Context.IdentityCtx);
+	ApplyMeshContext(Context.MeshCtx);
 }
 
 void ANN_CharacterBase::ApplySpawnContext(const FNN_CharacterObjectSpawnContext& Context)
 {
 	ApplySpawnContext(static_cast<const FNN_ObjectSpawnContext&>(Context));
-	ApplyAnimationContext(Context.Animation);
-	ApplyCharacterMeshTransform(Context.MeshTransform);
+	ApplyAnimationContext(Context.AnimationCtx);
+
+	if (HasAuthority())
+	{
+		ForceNetUpdate();
+	}
 }
 
 void ANN_CharacterBase::ApplyIdentityContext(const FNN_ObjectIdentityContext& Identity)
@@ -100,28 +104,24 @@ void ANN_CharacterBase::ApplyIdentityContext(const FNN_ObjectIdentityContext& Id
 	DisplayName = Identity.DisplayName;
 }
 
-void ANN_CharacterBase::ApplyMeshContext(const FNN_ObjectMeshContext& OutMesh) const
+void ANN_CharacterBase::ApplyMeshContext(const FNN_ObjectMeshContext& OutMesh)
 {
+	if (HasAuthority())
+	{
+		ApplyReplicatedVisualState();
+		
+		RepVisualState.SkeletalMesh = OutMesh.SkeletalMesh;
+		RepVisualState.MeshRelativeLocation = OutMesh.RelativeLocation;
+		RepVisualState.MeshRelativeRotation = OutMesh.RelativeRotation;
+		RepVisualState.bMeshVisible = RepVisualState.SkeletalMesh != nullptr;
+		++RepVisualState.Revision;
+	}
+
 	if (USkeletalMeshComponent* CharacterMesh = GetMesh())
 	{
 		if (OutMesh.SkeletalMesh)
 		{
-			CharacterMesh->SetSkeletalMesh(OutMesh.SkeletalMesh);
-			CharacterMesh->SetVisibility(false);
-		}
-	}
-}
-
-void ANN_CharacterBase::ApplyCharacterMeshTransform(const FNN_ObjectMeshTransformContext& MeshTransformContext)
-{
-	if (USkeletalMeshComponent* CharacterMesh = GetMesh())
-	{
-		CharacterMesh->SetRelativeLocation(MeshTransformContext.RelativeLocation);
-		CharacterMesh->SetRelativeRotation(MeshTransformContext.RelativeRotation);
-
-		if (CharacterMesh->GetSkeletalMeshAsset())
-		{
-			CharacterMesh->SetVisibility(true);
+			ApplyReplicatedVisualState();
 		}
 	}
 }
@@ -132,19 +132,24 @@ void ANN_CharacterBase::ApplyCharacterAnimation(const FNN_CharacterAnimationCont
 	DefaultHitMontage = AnimContext.DefaultHitMontage;
 	DefaultDeathMontage = AnimContext.DefaultDeathMontage;
 
+	if (HasAuthority())
+	{
+		RepVisualState.AnimBlueprintClass = AnimContext.AnimBlueprintClass;
+		++RepVisualState.Revision;
+	}
+
 	// Bind AnimBlueprint class to the character skeletal mesh
 	if (USkeletalMeshComponent* CharacterMesh = GetMesh())
 	{
-		if (AnimBlueprintClass)
+		ApplyReplicatedVisualState();
+
+		if (CharacterMesh->GetAnimInstance())
 		{
-			CharacterMesh->SetAnimInstanceClass(AnimBlueprintClass);
 			UE_LOG(LogTemp, Log, TEXT("ANN_CharacterBase::ApplyCharacterAnimation - Applied AnimInstance Class successfully."));
 		}
 	}
 }
 
-<<<<<<< Updated upstream
-=======
 void ANN_CharacterBase::ApplyReplicatedVisualState()
 {
 	if (USkeletalMeshComponent* CharacterMesh = GetMesh())
@@ -190,7 +195,6 @@ void ANN_CharacterBase::OnRepHpChanged()
 	}
 }
 
->>>>>>> Stashed changes
 void ANN_CharacterBase::ApplyAnimationContext(const FNN_CharacterAnimationContext& AnimContext)
 {
 	ApplyCharacterAnimation(AnimContext);
@@ -240,8 +244,6 @@ void ANN_CharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 
 void ANN_CharacterBase::StartFire()
 {
-<<<<<<< Updated upstream
-=======
 	if (HasAuthority())
 	{
 		HandleStartFire();
@@ -286,7 +288,6 @@ void ANN_CharacterBase::ServerChangeHp_Implementation(float X)
 
 void ANN_CharacterBase::HandleStartFire()
 {
->>>>>>> Stashed changes
 	if (const UNN_EquipmentComponent* EquipComp = FindComponentByClass<UNN_EquipmentComponent>())
 	{
 		if (UNN_WeaponObjectBase* Weapon = EquipComp->GetEquippedWeapon())
@@ -296,7 +297,7 @@ void ANN_CharacterBase::HandleStartFire()
 	}
 }
 
-void ANN_CharacterBase::StopFire()
+void ANN_CharacterBase::HandleStopFire()
 {
 	if (const UNN_EquipmentComponent* EquipComp = FindComponentByClass<UNN_EquipmentComponent>())
 	{
@@ -308,6 +309,18 @@ void ANN_CharacterBase::StopFire()
 }
 
 void ANN_CharacterBase::Reload()
+{
+	if (HasAuthority())
+	{
+		HandleStartReload();
+		return;
+	}
+	
+	// RPC
+	ServerStartReload();
+}
+
+void ANN_CharacterBase::HandleStartReload()
 {
 	if (const UNN_EquipmentComponent* EquipComp = FindComponentByClass<UNN_EquipmentComponent>())
 	{

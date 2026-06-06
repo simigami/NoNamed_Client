@@ -8,30 +8,36 @@ class UStaticMesh;
 class USkeletalMesh;
 class UNN_ObjectBase;
 
-/** Identity data (ID, display name, etc.) */
+/** IdentityCtx data (ID, display name, etc.) */
 USTRUCT()
 struct FNN_ObjectIdentityContext
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, Category = "Identity")
+	UPROPERTY(EditAnywhere, Category = "IdentityCtx")
 	FName ObjectId = NAME_None;
 
-	UPROPERTY(EditAnywhere, Category = "Identity")
+	UPROPERTY(EditAnywhere, Category = "IdentityCtx")
 	FText DisplayName;
 };
 
 /** Visual mesh data */
-USTRUCT()
+USTRUCT(BlueprintType)
 struct FNN_ObjectMeshContext
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, Category = "Mesh")
+	UPROPERTY(EditAnywhere, Category = "MeshCtx")
 	TObjectPtr<UStaticMesh> StaticMesh = nullptr;
 
-	UPROPERTY(EditAnywhere, Category = "Mesh")
+	UPROPERTY(EditAnywhere, Category = "MeshCtx")
 	TObjectPtr<USkeletalMesh> SkeletalMesh = nullptr;
+	
+	UPROPERTY(EditAnywhere, Category = "MeshCtx")
+	FVector RelativeLocation = FVector(0.0f, 0.0f, -90.0f);
+
+	UPROPERTY(EditAnywhere, Category = "MeshCtx")
+	FRotator RelativeRotation = FRotator(0.0f, -90.0f, 0.0f);
 };
 
 /** Assembly context passed to actors at spawn time */
@@ -41,10 +47,10 @@ struct FNN_ObjectSpawnContext
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, Category = "Spawn")
-	FNN_ObjectIdentityContext Identity;
+	FNN_ObjectIdentityContext IdentityCtx;
 
 	UPROPERTY(EditAnywhere, Category = "Spawn")
-	FNN_ObjectMeshContext Mesh;
+	FNN_ObjectMeshContext MeshCtx;
 };
 
 /**
@@ -57,7 +63,7 @@ class NONAMED_API UNN_DataAsset : public UDataAsset
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(EditAnywhere, Category = "Identity")
+	UPROPERTY(EditAnywhere, Category = "IdentityCtx")
 	FNN_ObjectIdentityContext Identity;
 
 	UPROPERTY(EditAnywhere, Category = "Visual")

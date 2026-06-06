@@ -201,6 +201,7 @@ void UNN_EquipmentComponent::AttachWeaponActor(UNN_WeaponObjectBase* Weapon)
 			const UNN_WeaponDataAsset* WeaponData = Cast<UNN_WeaponDataAsset>(Weapon->DataAsset);
 			const FName SocketName = WeaponData ? WeaponData->AttachSocketName : NAME_None;
 			USkeletalMeshComponent* CharacterMesh = Character->GetMesh();
+
 			if (SocketName != NAME_None && CharacterMesh && CharacterMesh->DoesSocketExist(SocketName))
 			{
 				WeaponActor->AttachToComponent(CharacterMesh, FAttachmentTransformRules::SnapToTargetIncludingScale, SocketName);

@@ -1,12 +1,9 @@
 #include "NN_CharacterObjectBase.h"
 
 #include "NN_CharacterBase.h"
-<<<<<<< Updated upstream
-=======
 #include "NN_EquipmentComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
->>>>>>> Stashed changes
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -67,8 +64,7 @@ void UNN_CharacterObjectBase::AssembleCharacterSpawnContext(FNN_CharacterObjectS
 	
 	if (const UNN_CharacterDataAsset* CharacterData = Cast<UNN_CharacterDataAsset>(DataAsset))
 	{
-		OutContext.Animation = CharacterData->AnimationContext;
-		OutContext.MeshTransform = CharacterData->MeshTransformContext;
+		OutContext.AnimationCtx = CharacterData->AnimationContext;
 	}
 }
 
