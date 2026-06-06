@@ -1,8 +1,17 @@
 #include "NN_CharacterObjectBase.h"
 
 #include "NN_CharacterBase.h"
+<<<<<<< Updated upstream
+=======
+#include "NN_EquipmentComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+>>>>>>> Stashed changes
 #include "Engine/World.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "NoNamed/Data/NN_CharacterDataAsset.h"
+#include "NoNamed/Weapon/NN_WeaponObjectBase.h"
 
 TSubclassOf<APawn> UNN_CharacterObjectBase::GetPawnClass() const
 {
@@ -61,6 +70,62 @@ void UNN_CharacterObjectBase::AssembleCharacterSpawnContext(FNN_CharacterObjectS
 		OutContext.Animation = CharacterData->AnimationContext;
 		OutContext.MeshTransform = CharacterData->MeshTransformContext;
 	}
+}
+
+void UNN_CharacterObjectBase::HandleCharacterDeath()
+{
+	if (bIsDead)
+	{
+		return;
+	}
+
+	bIsDead = true;
+
+	ANN_CharacterBase* Character = Cast<ANN_CharacterBase>(SpawnedActor);
+	if (!Character)
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("UNN_CharacterObjectBase::HandleCharacterDeath - SpawnedActor is missing. Object=%s"),
+			*GetNameSafe(this));
+		return;
+	}
+
+	if (AController* Controller = Character->GetController())
+	{
+		Controller->UnPossess();
+	}
+
+	Character->DisableInput(nullptr);
+
+	if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+	{
+		Movement->DisableMovement();
+		Movement->StopMovementImmediately();
+	}
+
+	if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
+	{
+		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
+	// Handle My Weapons
+	UNN_EquipmentComponent* EquipmentComponent = Character->EquipmentComp;
+	if (EquipmentComponent)
+	{
+		if (UNN_WeaponObjectBase* EquippedWeapon = EquipmentComponent->GetEquippedWeapon())
+		{
+			// TODO
+			EquippedWeapon->DropToWorld(Character->GetActorLocation(), Character->GetActorRotation());
+			EquipmentComponent->UnequipLoadout(EquippedWeapon);
+		}
+	}
+	
+	Character->SetLifeSpan(1.0f);
+
+	UE_LOG(LogTemp, Warning,
+		TEXT("UNN_CharacterObjectBase::HandleCharacterDeath - Character removed. Object=%s Actor=%s"),
+		*GetNameSafe(this),
+		*GetNameSafe(Character));
 }
 
 void UNN_CharacterObjectBase::PreInit(const FNN_CharacterRuntimeSpawnContext* RuntimeCtx)
@@ -130,7 +195,7 @@ void UNN_CharacterObjectBase::SpawnFinish(ANN_CharacterBase* Character)
 
 void UNN_CharacterObjectBase::PostInit(ANN_CharacterBase* Character, const FNN_CharacterRuntimeSpawnContext* RuntimeCtx)
 {
-	if (!RuntimeCtx || RuntimeCtx->bInitASC)
+	if (!RuntimeCtx)
 	{
 		UE_LOG(LogTemp, Log, TEXT("UNN_CharacterObjectBase::PostInit - Ability system initialization hook."));
 	}
@@ -151,8 +216,4 @@ void UNN_CharacterObjectBase::AssembleRuntimeSpawnContext(
 	{
 		Character->SetOwner(RuntimeCtx.Ownership.Owner);
 	}
-
-	UE_LOG(LogTemp, Log, TEXT("UNN_CharacterObjectBase::AssembleRuntimeSpawnContext - Runtime context applied. TeamId: %d, bIsPlayer: %s"),
-		RuntimeCtx.TeamId,
-		RuntimeCtx.bIsPlayer ? TEXT("true") : TEXT("false"));
 }

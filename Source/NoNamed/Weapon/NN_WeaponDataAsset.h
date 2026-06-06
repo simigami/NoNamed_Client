@@ -98,7 +98,7 @@ public:
 
 	/** Base damage per shot (or per pellet for shotguns) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Damage", meta = (ClampMin = "0"))
-	float Damage = 30.0f;
+	int32 Damage = 30.0f;
 
 	/** Headshot damage multiplier (e.g. 4.0 = 400% on head) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Damage", meta = (ClampMin = "1"))

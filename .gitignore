@@ -76,6 +76,7 @@ DerivedDataCache/*
 
 # Custom
 Content/
+Plugins/VisualStudioTools/
 !Content/NN/
 .idea/
 NoNamed.uproject.DotSettings.user

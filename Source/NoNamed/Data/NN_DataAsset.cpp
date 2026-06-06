@@ -28,3 +28,21 @@ UNN_ObjectBase* UNN_DataAsset::CreateInstance(UObject* Outer)
 
 	return NewObjectInstance;
 }
+
+UNN_ObjectBase* UNN_DataAsset::CreateInstance(UNN_ObjectBase* ParentObject)
+{
+	if (!ParentObject)
+	{
+		return nullptr;
+	}
+
+	// Call the virtual CreateInstance(UObject* Outer) to create the object with ParentObject as Outer
+	UNN_ObjectBase* NewInstance = CreateInstance(Cast<UObject>(ParentObject));
+	if (NewInstance)
+	{
+		NewInstance->SetParentObject(ParentObject);
+		ParentObject->SetChildObject(NewInstance->GetFName(), NewInstance);
+	}
+
+	return NewInstance;
+}

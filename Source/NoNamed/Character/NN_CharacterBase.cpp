@@ -8,6 +8,7 @@
 #include "EnhancedInputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
+#include "NN_CharacterObjectBase.h"
 #include "Nonamed/Core/NN_ObjectBase.h"
 #include "Nonamed/Data/NN_CharacterDataAsset.h"
 #include "NoNamed/Character/NN_EquipmentComponent.h"
@@ -56,6 +57,25 @@ ANN_CharacterBase::ANN_CharacterBase()
 	EquipmentComp = CreateDefaultSubobject<UNN_EquipmentComponent>(TEXT("EquipmentComp"));
 }
 
+<<<<<<< Updated upstream
+=======
+void ANN_CharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME_CONDITION_NOTIFY(ANN_CharacterBase, RepVisualState, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME(ANN_CharacterBase, Hp);
+}
+
+void ANN_CharacterBase::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Apply whatever state is currently known on this instance.
+	ApplyReplicatedVisualState();
+}
+
+>>>>>>> Stashed changes
 void ANN_CharacterBase::BindSourceObject(UNN_ObjectBase* InSourceObject)
 {
 	SourceObject = InSourceObject;
@@ -123,6 +143,54 @@ void ANN_CharacterBase::ApplyCharacterAnimation(const FNN_CharacterAnimationCont
 	}
 }
 
+<<<<<<< Updated upstream
+=======
+void ANN_CharacterBase::ApplyReplicatedVisualState()
+{
+	if (USkeletalMeshComponent* CharacterMesh = GetMesh())
+	{
+		CharacterMesh->SetSkeletalMesh(RepVisualState.SkeletalMesh);
+
+		if (RepVisualState.AnimBlueprintClass)
+		{
+			CharacterMesh->SetAnimInstanceClass(RepVisualState.AnimBlueprintClass);
+		}
+
+		CharacterMesh->SetRelativeLocation(RepVisualState.MeshRelativeLocation);
+		CharacterMesh->SetRelativeRotation(RepVisualState.MeshRelativeRotation);
+		CharacterMesh->SetVisibility(RepVisualState.bMeshVisible && RepVisualState.SkeletalMesh != nullptr);
+		CacheInitialMeshOffset(RepVisualState.MeshRelativeLocation, RepVisualState.MeshRelativeRotation);
+	}
+}
+
+void ANN_CharacterBase::OnRep_CharacterVisualState()
+{
+	ApplyReplicatedVisualState();
+}
+
+void ANN_CharacterBase::ApplyDamage(int32 X)
+{
+	if (HasAuthority())
+	{
+		HandleChangeHp(X);
+		return;
+	}
+	
+	ServerChangeHp(X);
+}
+
+void ANN_CharacterBase::OnRepHpChanged()
+{
+	// TODO: Update Health UI
+	
+	if (Hp <= ZeroHp)
+	{
+		// TODO: Handle Death Anim Delegate
+		
+	}
+}
+
+>>>>>>> Stashed changes
 void ANN_CharacterBase::ApplyAnimationContext(const FNN_CharacterAnimationContext& AnimContext)
 {
 	ApplyCharacterAnimation(AnimContext);
@@ -172,6 +240,53 @@ void ANN_CharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 
 void ANN_CharacterBase::StartFire()
 {
+<<<<<<< Updated upstream
+=======
+	if (HasAuthority())
+	{
+		HandleStartFire();
+		return;
+	}
+
+	// RPC
+	ServerStartFire();
+}
+
+void ANN_CharacterBase::StopFire()
+{
+	if (HasAuthority())
+	{
+		HandleStopFire();
+		return;
+	}
+
+	// RPC
+	ServerStopFire();
+}
+
+void ANN_CharacterBase::ServerStartFire_Implementation()
+{
+	HandleStartFire();
+}
+
+void ANN_CharacterBase::ServerStopFire_Implementation()
+{
+	HandleStopFire();
+}
+
+void ANN_CharacterBase::ServerStartReload_Implementation()
+{
+	HandleStartReload();
+}
+
+void ANN_CharacterBase::ServerChangeHp_Implementation(float X)
+{
+	HandleChangeHp(X);
+}
+
+void ANN_CharacterBase::HandleStartFire()
+{
+>>>>>>> Stashed changes
 	if (const UNN_EquipmentComponent* EquipComp = FindComponentByClass<UNN_EquipmentComponent>())
 	{
 		if (UNN_WeaponObjectBase* Weapon = EquipComp->GetEquippedWeapon())
@@ -201,6 +316,11 @@ void ANN_CharacterBase::Reload()
 			Weapon->TryReload();
 		}
 	}
+}
+
+void ANN_CharacterBase::HandleChangeHp(float X)
+{
+	Hp = FMath::Clamp(Hp-X, ZeroHp, MaxHp);
 }
 
 void ANN_CharacterBase::Move(const FInputActionValue& Value)
