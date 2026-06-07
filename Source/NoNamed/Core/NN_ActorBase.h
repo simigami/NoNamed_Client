@@ -10,6 +10,8 @@ struct FNN_ObjectIdentityContext;
 class UNN_ObjectBase;
 class UStaticMeshComponent;
 class USkeletalMeshComponent;
+class UStaticMesh;
+class USkeletalMesh;
 
 /**
  * Top-level parent for world actors (guns, bullets, etc.) created via UNN_ObjectBase spawn pipeline.
@@ -22,6 +24,8 @@ class NONAMED_API ANN_ActorBase : public AActor, public INN_ObjectActorInterface
 
 public:
 	ANN_ActorBase();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(VisibleAnywhere, Category = "NN")
 	TObjectPtr<UNN_ObjectBase> SourceObject;
@@ -45,5 +49,18 @@ public:
 
 protected:
 	void ApplyIdentityContext(const FNN_ObjectIdentityContext& Identity);
-	void ApplyMeshContext(const FNN_ObjectMeshContext& Mesh) const;
+	void ApplyMeshContext(const FNN_ObjectMeshContext& Mesh);
+	void ApplyReplicatedVisualState();
+
+	UFUNCTION()
+	void OnRep_VisualState();
+
+	UPROPERTY(ReplicatedUsing = OnRep_VisualState, VisibleInstanceOnly, Category = "Replication|Visual")
+	TObjectPtr<UStaticMesh> RepStaticMesh;
+
+	UPROPERTY(ReplicatedUsing = OnRep_VisualState, VisibleInstanceOnly, Category = "Replication|Visual")
+	TObjectPtr<USkeletalMesh> RepSkeletalMesh;
+
+	UPROPERTY(ReplicatedUsing = OnRep_VisualState, VisibleInstanceOnly, Category = "Replication|Visual")
+	bool bRepUseSkeletalMesh = false;
 };

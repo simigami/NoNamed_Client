@@ -1,0 +1,10 @@
+{
+  "hlsl.preprocessorDefinitions": {
+  },
+  "hlsl.additionalIncludeDirectories": [
+    "E:\\GameEngine\\Unreal Engine\\Unreal Projects\\DDS-5.7.4\\NoNamed\\HLSL",
+  ],
+  "hlsl.virtualDirectoryMappings": {
+    "/Project": "E:\\GameEngine\\Unreal Engine\\Unreal Projects\\DDS-5.7.4\\NoNamed\\HLSL\\Shaders"
+  }
+}
