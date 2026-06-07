@@ -107,3 +107,34 @@ AActor* UNN_ObjectBase::SpawnIntoWorld(UWorld* World, const FTransform& SpawnTra
 	SpawnedActor = NewActor;
 	return NewActor;
 }
+
+TObjectPtr<UNN_ObjectBase> UNN_ObjectBase::GetChildObject(const FName Name)
+{
+	if (const TObjectPtr<UNN_ObjectBase>* FoundObject = ChildObjects.Find(Name))
+	{
+		return *FoundObject;
+	}
+
+	return nullptr;
+}
+
+bool UNN_ObjectBase::SetChildObject(const FName Name, UNN_ObjectBase* Child)
+{
+	if (!Name.IsValid() || !Child)
+	{
+		return false;
+	}
+
+	if (ChildObjects.Contains(Name))
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("UNN_ObjectBase::SetChildObject - Child already registered. Parent=%s Name=%s Child=%s"),
+			*GetNameSafe(this),
+			*Name.ToString(),
+			*GetNameSafe(Child));
+		return false;
+	}
+
+	ChildObjects.Add(Name, Child);
+	return true;
+}

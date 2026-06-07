@@ -26,6 +26,9 @@ public:
 	
 	UFUNCTION(BlueprintPure, Category = "Weapon")
 	int32 GetWeaponSemiAutoCount() const;
+	
+	UFUNCTION(Blueprintable, Category = "Drop")
+	void DropToWorld(const FVector& Location, const FRotator& Rotation);
 
 	// TODO: Reload related function should go protected, and only invoke TryReload in outside (Character...)
 	void TryReload();

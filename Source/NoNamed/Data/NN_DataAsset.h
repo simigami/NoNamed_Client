@@ -82,4 +82,7 @@ public:
 	/** Creates a runtime UObject logic instance from this data asset */
 	UFUNCTION(BlueprintCallable, Category = "NN|Instance")
 	virtual UNN_ObjectBase* CreateInstance(UObject* Outer);
+
+	/** Overload to create a child instance and automatically register it in the parent */
+	virtual UNN_ObjectBase* CreateInstance(UNN_ObjectBase* ParentObject);
 };

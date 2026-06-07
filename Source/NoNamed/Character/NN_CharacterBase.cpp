@@ -8,6 +8,7 @@
 #include "EnhancedInputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
+#include "NN_CharacterObjectBase.h"
 #include "Nonamed/Core/NN_ObjectBase.h"
 #include "Nonamed/Data/NN_CharacterDataAsset.h"
 #include "NoNamed/Character/NN_EquipmentComponent.h"
@@ -63,6 +64,8 @@ void ANN_CharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME_CONDITION_NOTIFY(ANN_CharacterBase, RepVisualState, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME(ANN_CharacterBase, Hp);
+
 }
 
 void ANN_CharacterBase::BeginPlay()
@@ -170,6 +173,28 @@ void ANN_CharacterBase::OnRep_CharacterVisualState()
 	ApplyReplicatedVisualState();
 }
 
+void ANN_CharacterBase::ApplyDamage(int32 X)
+{
+	if (HasAuthority())
+	{
+		HandleChangeHp(X);
+		return;
+	}
+	
+	ServerChangeHp(X);
+}
+
+void ANN_CharacterBase::OnRepHpChanged()
+{
+	// TODO: Update Health UI
+	
+	if (Hp <= ZeroHp)
+	{
+		// TODO: Handle Death Anim Delegate
+		
+	}
+}
+
 void ANN_CharacterBase::ApplyAnimationContext(const FNN_CharacterAnimationContext& AnimContext)
 {
 	ApplyCharacterAnimation(AnimContext);
@@ -256,6 +281,11 @@ void ANN_CharacterBase::ServerStartReload_Implementation()
 	HandleStartReload();
 }
 
+void ANN_CharacterBase::ServerChangeHp_Implementation(float X)
+{
+	HandleChangeHp(X);
+}
+
 void ANN_CharacterBase::HandleStartFire()
 {
 	if (const UNN_EquipmentComponent* EquipComp = FindComponentByClass<UNN_EquipmentComponent>())
@@ -299,6 +329,11 @@ void ANN_CharacterBase::HandleStartReload()
 			Weapon->TryReload();
 		}
 	}
+}
+
+void ANN_CharacterBase::HandleChangeHp(float X)
+{
+	Hp = FMath::Clamp(Hp-X, ZeroHp, MaxHp);
 }
 
 void ANN_CharacterBase::Move(const FInputActionValue& Value)

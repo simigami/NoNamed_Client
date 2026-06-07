@@ -64,28 +64,31 @@ APawn* ANN_GameMode::SpawnDefaultPawnAtTransform_Implementation(AController* New
 	RuntimeCtx.Ownership.Controller = NewPlayer;
 	RuntimeCtx.Ownership.PlayerState = PS;
 	RuntimeCtx.Ownership.Owner = NewPlayer;
-	RuntimeCtx.bIsPlayer = true;
 	
 	ANN_CharacterBase* CB = CharacterSpawnSubsystem->SpawnCharacterFromObject(PS->CharacterObjectBase, GetWorld(), SpawnTransform, RuntimeCtx);
 	check(CB);
 
 	if (ANN_GameState* GS = GetGameState<ANN_GameState>())
 	{
+		UNN_ObjectSpawnSubsystem* ObjectSpawnSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNN_ObjectSpawnSubsystem>() : nullptr;
 		const TArray<TObjectPtr<UNN_WeaponDataAsset>>& TestWeapons = GS->GetTestWeaponDataAssets();
 		UNN_WeaponObjectBase* LastEquippedWeapon = nullptr;
-
-		for (const TObjectPtr<UNN_WeaponDataAsset>& WeaponData : TestWeapons)
+		
+		if (ObjectSpawnSubsystem)
 		{
-			if (WeaponData)
+			for (const TObjectPtr<UNN_WeaponDataAsset>& WeaponData : TestWeapons)
 			{
-				UNN_ObjectBase* NewInstance = WeaponData->CreateInstance(CB);
-				if (UNN_WeaponObjectBase* WeaponObj = Cast<UNN_WeaponObjectBase>(NewInstance))
+				if (WeaponData && ObjectSpawnSubsystem)
 				{
-					if (UNN_InventoryComponent* InvComp = CB->FindComponentByClass<UNN_InventoryComponent>())
+					UNN_ObjectBase* NewInstance = ObjectSpawnSubsystem->CreateObject(PS->CharacterObjectBase, WeaponData);
+					if (UNN_WeaponObjectBase* WeaponObj = Cast<UNN_WeaponObjectBase>(NewInstance))
 					{
-						if (InvComp->PickupItem(WeaponObj))
+						if (UNN_InventoryComponent* InvComp = CB->FindComponentByClass<UNN_InventoryComponent>())
 						{
-							LastEquippedWeapon = WeaponObj;
+							if (InvComp->PickupItem(WeaponObj))
+							{
+								LastEquippedWeapon = WeaponObj;
+							}
 						}
 					}
 				}

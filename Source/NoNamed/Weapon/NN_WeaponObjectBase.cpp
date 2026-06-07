@@ -5,7 +5,12 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
+
 #include "Net/UnrealNetwork.h"
+#include "NoNamed/Character/NN_CharacterBase.h"
+#include "NoNamed/Subsystem/NN_CombatSubsystem.h"
+#include "NoNamed/types.h"
+#include "NoNamed/Weapon/NN_WeaponActor.h"
 
 void UNN_WeaponObjectBase::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
 {
@@ -49,6 +54,11 @@ int32 UNN_WeaponObjectBase::GetWeaponSemiAutoCount() const
 	}
 	
 	return 0;
+}
+
+void UNN_WeaponObjectBase::DropToWorld(const FVector& Location, const FRotator& Rotation)
+{
+	
 }
 
 bool UNN_WeaponObjectBase::CanFire() const
@@ -293,7 +303,22 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 	FVector End = FVector::ZeroVector;
 	FVector TraceDir = FVector::ForwardVector;
 
-	ACharacter* Character = Cast<ACharacter>(GetOuter());
+	ACharacter* Character = nullptr;
+	if (UNN_ObjectBase* ParentObj = Cast<UNN_ObjectBase>(GetOuter()))
+	{
+		Character = Cast<ACharacter>(ParentObj->SpawnedActor);
+	}
+	else
+	{
+		Character = Cast<ACharacter>(GetOuter());
+	}
+	
+	// Check Authority
+	if (!Character || !Character->HasAuthority())
+	{
+		return;
+	}
+
 	if (Character)
 	{
 		if (APlayerController* PC = Cast<APlayerController>(Character->GetController()))
@@ -327,12 +352,12 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 	{
 		Params.AddIgnoredActor(Character);
 	}
-
+	
 	World->LineTraceSingleByChannel(Hit, Start, End, ECC_Pawn, Params);
 
 	if (Hit.bBlockingHit)
 	{
-		if (ACharacter* HitCharacter = Cast<ACharacter>(Hit.GetActor()))
+		if (ANN_CharacterBase* HitCharacter = Cast<ANN_CharacterBase>(Hit.GetActor()))
 		{
 			if (USkeletalMeshComponent* HitMesh = HitCharacter->GetMesh())
 			{
@@ -346,6 +371,35 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 					*HitMesh->GetComponentLocation().ToString(),
 					*HitMesh->GetRelativeLocation().ToString(),
 					*HitMesh->GetRelativeRotation().ToString());
+				
+				const EBulletHitPart HitPart = NNCombatTypes::ResolveHitPartFromBone(Hit.BoneName);
+				UE_LOG(LogTemp, Warning,
+					TEXT("[Combat][%s] Bone=%s Instigator=%s Victim=%s Weapon=%s"),
+					NNCombatTypes::GetHitPartName(HitPart),
+					*Hit.BoneName.ToString(),
+					*GetNameSafe(Cast<ANN_CharacterBase>(Character)),
+					*GetNameSafe(HitCharacter),
+					*GetNameSafe(SpawnedActor));
+				// Assemble Combat Context on the stack (safer and standard for USTRUCT in Unreal)
+				FNN_CombatContext CombatContext;
+				CombatContext.Instigator = Character ? Cast<ANN_CharacterBase>(Character) : nullptr;
+				CombatContext.Victim = HitCharacter ? HitCharacter : nullptr;
+				CombatContext.CombatInfo.AttackedWeapon = SpawnedActor ? Cast<ANN_WeaponActor>(SpawnedActor) : nullptr;
+				CombatContext.CombatInfo.AttackedWeaponData = DataAsset ? Cast<UNN_WeaponDataAsset>(DataAsset) : nullptr;
+				CombatContext.CombatInfo.BulletHitPart = HitPart;
+				
+				// Get Subsystem
+				UNN_CombatSubsystem* CombatSubsystem = World->GetGameInstance()->GetSubsystem<UNN_CombatSubsystem>();
+				if (CombatSubsystem)
+				{
+					CombatSubsystem->TryResolveCombat(&CombatContext);
+				}
+				else
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[Combat] CombatSubsystem is null. HitPart=%s Victim=%s"),
+						NNCombatTypes::GetHitPartName(HitPart),
+						*GetNameSafe(HitCharacter));
+				}
 			}
 			else
 			{
@@ -357,7 +411,7 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 			}
 		}
 	}
-
+	
 	DrawDebugLine(World, Start, Hit.bBlockingHit ? Hit.ImpactPoint : End, FColor::Red, false, 0.1f, 0, 2.0f);
 }
 
