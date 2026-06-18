@@ -1,4 +1,4 @@
-#include "NN_WeaponObjectBase.h"
+﻿#include "NN_WeaponObjectBase.h"
 #include "NN_WeaponDataAsset.h"
 #include "DrawDebugHelpers.h"
 #include "TimerManager.h"
@@ -58,10 +58,118 @@ int32 UNN_WeaponObjectBase::GetWeaponSemiAutoCount() const
 
 void UNN_WeaponObjectBase::DropToWorld(const FVector& Location, const FRotator& Rotation)
 {
-	
 }
 
-bool UNN_WeaponObjectBase::CanFire() const
+bool UNN_WeaponObjectBase::CanStartFire() const
+{
+	return Cast<UNN_WeaponDataAsset>(DataAsset) != nullptr && GetWorld() != nullptr;
+}
+
+bool UNN_WeaponObjectBase::TryStartFire()
+{
+	if (!CanStartFire())
+	{
+		FallbackStartFire();
+		return false;
+	}
+
+	HandleStartFire();
+	return true;
+}
+
+void UNN_WeaponObjectBase::FallbackStartFire()
+{
+}
+
+void UNN_WeaponObjectBase::HandleStartFire()
+{
+	bCanFireWeapon = true;
+	
+	if (UWorld* World = GetWorld())
+	{
+		FirePressTime = World->GetTimeSeconds();
+	}
+	
+	UE_LOG(LogTemp, Log, TEXT("UNN_WeaponObjectBase::HandleStartFire - Fire started. Magazine: %d, Reserve: %d"), CurrentAmmo, MaxReserveAmmo);
+	StartFire();
+}
+
+void UNN_WeaponObjectBase::StartFire()
+{
+	const UNN_WeaponDataAsset* WeaponData = Cast<UNN_WeaponDataAsset>(DataAsset);
+	if (!WeaponData)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	TryFireShot();
+
+	if (WeaponData->FireMode != ENN_WeaponFireMode::Single)
+	{
+		// TODO: IOCP, Replace timer-driven auto fire with server-authoritative fire cadence.
+		const float Interval = 60.0f / WeaponData->FireRateRPM;
+		
+		GetWorld()->GetTimerManager().SetTimer(FireTimerHandle, FTimerDelegate::CreateLambda([this]() 
+			{
+				bool bResult = TryFireShot();
+				if (!bResult)
+				{
+					FallbackFireShot();
+				}
+			}), Interval, true);
+	}
+}
+
+bool UNN_WeaponObjectBase::CanStopFire() const
+{
+	return true;
+}
+
+bool UNN_WeaponObjectBase::TryStopFire()
+{
+	if (!CanStopFire())
+	{
+		FallbackStopFire();
+		return false;
+	}
+
+	HandleStopFire();
+	return true;
+}
+
+void UNN_WeaponObjectBase::FallbackStopFire()
+{
+}
+
+void UNN_WeaponObjectBase::HandleStopFire()
+{
+	StopFire();
+}
+
+void UNN_WeaponObjectBase::StopFire()
+{
+	bCanFireWeapon = false;
+
+	if (GetWeaponFireMode() == ENN_WeaponFireMode::SemiAuto)
+	{
+		SemiAutoShotCount = 0;
+	}
+
+	FirePressTime = -1.0;
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(FireTimerHandle);
+	}
+}
+
+bool UNN_WeaponObjectBase::CanFireShot() const
 {
 	if (!bCanFireWeapon)
 	{
@@ -105,52 +213,56 @@ bool UNN_WeaponObjectBase::CanFire() const
 	return true;
 }
 
-void UNN_WeaponObjectBase::StartFire()
+bool UNN_WeaponObjectBase::TryFireShot()
 {
-	bCanFireWeapon = true;
-	
-	// TODO: IOCP, Send fire-pressed input to the server instead of authoritatively firing here.
-	const UNN_WeaponDataAsset* WeaponData = Cast<UNN_WeaponDataAsset>(DataAsset);
-	if (!WeaponData)
+	if (!CanFireShot())
 	{
-		return;
+		FallbackFireShot();
+		return false;
 	}
 
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-
-	FirePressTime = World->GetTimeSeconds();
-	UE_LOG(LogTemp, Log, TEXT("UNN_WeaponObjectBase::StartFire - Fire started. Magazine: %d, Reserve: %d"), CurrentAmmo, MaxReserveAmmo);
-
-	TryFireShot();
-
-	if (WeaponData->FireMode != ENN_WeaponFireMode::Single)
-	{
-		// TODO: IOCP, Replace timer-driven auto fire with server-authoritative fire cadence.
-		const float Interval = 60.0f / WeaponData->FireRateRPM;
-		World->GetTimerManager().SetTimer(FireTimerHandle, this, &UNN_WeaponObjectBase::TryFireShot, Interval, true);
-	}
+	HandleFireShot();
+	return true;
 }
 
-void UNN_WeaponObjectBase::StopFire()
+void UNN_WeaponObjectBase::FallbackFireShot()
 {
-	bCanFireWeapon = false;
+	TryStopFire();
+}
+
+void UNN_WeaponObjectBase::HandleFireShot()
+{
+	FireShot();
+}
+
+void UNN_WeaponObjectBase::FireShot()
+{
+	// TODO: IOCP, Server should own ammo consumption and shot creation.
+	const UNN_WeaponDataAsset* WeaponData = Cast<UNN_WeaponDataAsset>(DataAsset);
+	if (CurrentAmmo <= 0 || !WeaponData || WeaponData->FireRateRPM <= 0.0f)
+	{
+		TryStopFire();
+		return;
+	}
+
+	const UWorld* World = GetWorld();
+	const double CurrentTime = World ? World->GetTimeSeconds() : 0.0;
+	const double Cooldown = 60.0 / WeaponData->FireRateRPM;
+	if (World && CurrentTime - LastFireTime < Cooldown)
+	{
+		// TODO: IOCP, Server owns fire cadence; skip this tick without ending hold-to-fire.
+		return;
+	}
 	
-	// TODO: IOCP, Send fire-released input to the server.
 	if (GetWeaponFireMode() == ENN_WeaponFireMode::SemiAuto)
 	{
-		SemiAutoShotCount = 0;
+		++SemiAutoShotCount;
 	}
 
-	FirePressTime = -1.0;
-
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(FireTimerHandle);
-	}
+	CurrentAmmo--;
+	LastFireTime = CurrentTime;
+	UE_LOG(LogTemp, Log, TEXT("UNN_WeaponObjectBase::FireShot - Fired. Magazine: %d, Reserve: %d"), CurrentAmmo, MaxReserveAmmo);
+	ExecuteLineTrace();
 }
 
 bool UNN_WeaponObjectBase::CanReload() const
@@ -177,6 +289,49 @@ bool UNN_WeaponObjectBase::CanReload() const
 	return true;
 }
 
+bool UNN_WeaponObjectBase::TryReload()
+{
+	if (!CanReload())
+	{
+		FallbackReload();
+		return false;
+	}
+
+	HandleReload();
+	return true;
+}
+
+void UNN_WeaponObjectBase::FallbackReload()
+{
+}
+
+void UNN_WeaponObjectBase::HandleReload()
+{
+	if (const UNN_WeaponDataAsset* WeaponData = Cast<UNN_WeaponDataAsset>(DataAsset))
+	{
+		PreparedReloadTime = WeaponData->ReloadTime;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("UNN_WeaponObjectBase::HandleReload - Reload prepared (%.2fs). Magazine: %d, Reserve: %d"),
+		PreparedReloadTime, CurrentAmmo, MaxReserveAmmo);
+	
+	Reload();
+}
+
+void UNN_WeaponObjectBase::Reload()
+{
+	// TODO: IOCP, Implement authoritative reload timing and ammo transfer on the server.
+	StopFire();
+	
+	bCanReload = false;
+	bCanFireWeapon = false;
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(ReloadTimerHandle, this, &UNN_WeaponObjectBase::FinishReload, PreparedReloadTime, false);
+	}
+}
+
 void UNN_WeaponObjectBase::FinishReload()
 {
 	if (const UNN_WeaponDataAsset* WeaponData = Cast<UNN_WeaponDataAsset>(DataAsset))
@@ -195,99 +350,6 @@ void UNN_WeaponObjectBase::FinishReload()
 		UE_LOG(LogTemp, Log, TEXT("UNN_WeaponObjectBase::FinishReload - Reload complete. Loaded: %d, Magazine: %d, Reserve: %d"),
 			NextAmmo, CurrentAmmo, MaxReserveAmmo);
 	}
-}
-
-void UNN_WeaponObjectBase::Reload()
-{
-	// TODO: IOCP, Implement authoritative reload timing and ammo transfer on the server.
-	if (const UNN_WeaponDataAsset* WeaponData = Cast<UNN_WeaponDataAsset>(DataAsset))
-	{
-		StopFire();
-		
-		const float ReloadTime = WeaponData->ReloadTime;
-		
-		bCanReload = false;
-		bCanFireWeapon = false;
-
-		UE_LOG(LogTemp, Log, TEXT("UNN_WeaponObjectBase::Reload - Reload started (%.2fs). Magazine: %d, Reserve: %d"),
-			ReloadTime, CurrentAmmo, MaxReserveAmmo);
-		
-		GetWorld()->GetTimerManager().SetTimer(ReloadTimerHandle, this, &UNN_WeaponObjectBase::FinishReload, ReloadTime, false);
-	}
-}
-
-void UNN_WeaponObjectBase::FireShot()
-{
-	// TODO: IOCP, Server should own ammo consumption and shot creation.
-	const UNN_WeaponDataAsset* WeaponData = Cast<UNN_WeaponDataAsset>(DataAsset);
-	if (CurrentAmmo <= 0 || !WeaponData || WeaponData->FireRateRPM <= 0.0f)
-	{
-		StopFire();
-		return;
-	}
-
-	const UWorld* World = GetWorld();
-	const double CurrentTime = World ? World->GetTimeSeconds() : 0.0;
-	const double Cooldown = 60.0 / WeaponData->FireRateRPM;
-	if (World && CurrentTime - LastFireTime < Cooldown)
-	{
-		// TODO: IOCP, Server owns fire cadence; skip this tick without ending hold-to-fire.
-		return;
-	}
-	
-	if (GetWeaponFireMode() == ENN_WeaponFireMode::SemiAuto)
-	{
-		++SemiAutoShotCount;
-	}
-
-	CurrentAmmo--;
-	LastFireTime = CurrentTime;
-	UE_LOG(LogTemp, Log, TEXT("UNN_WeaponObjectBase::FireShot - Fired. Magazine: %d, Reserve: %d"), CurrentAmmo, MaxReserveAmmo);
-	ExecuteLineTrace();
-}
-
-void UNN_WeaponObjectBase::TryFireShot()
-{
-	if (!bCanFireWeapon)
-	{
-		StopFire();
-		return;
-	}
-
-	if (CurrentAmmo <= 0)
-	{
-		StopFire();
-		return;
-	}
-
-	const UNN_WeaponDataAsset* WeaponData = Cast<UNN_WeaponDataAsset>(DataAsset);
-	if (!WeaponData || WeaponData->FireRateRPM <= 0.0f)
-	{
-		StopFire();
-		return;
-	}
-
-	if (GetWeaponFireMode() == ENN_WeaponFireMode::SemiAuto)
-	{
-		if (SemiAutoShotCount >= GetWeaponSemiAutoCount())
-		{
-			StopFire();
-			return;
-		}
-	}
-
-	// TODO: IOCP, Server owns fire cadence and shot authorization; FireShot applies temporary client RPM gate.
-	FireShot();
-}
-
-void UNN_WeaponObjectBase::TryReload()
-{
-	if (!CanReload())
-	{
-		return;
-	}
-	
-	Reload();
 }
 
 void UNN_WeaponObjectBase::ExecuteLineTrace()
@@ -313,7 +375,6 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 		Character = Cast<ACharacter>(GetOuter());
 	}
 	
-	// Check Authority
 	if (!Character || !Character->HasAuthority())
 	{
 		return;
@@ -330,7 +391,6 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 		}
 	}
 
-	// Fallback to muzzle actor if no character or controller viewpoint found
 	if (Start.IsNearlyZero() && SpawnedActor)
 	{
 		Start = SpawnedActor->GetActorLocation();
@@ -380,7 +440,7 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 					*GetNameSafe(Cast<ANN_CharacterBase>(Character)),
 					*GetNameSafe(HitCharacter),
 					*GetNameSafe(SpawnedActor));
-				// Assemble Combat Context on the stack (safer and standard for USTRUCT in Unreal)
+
 				FNN_CombatContext CombatContext;
 				CombatContext.Instigator = Character ? Cast<ANN_CharacterBase>(Character) : nullptr;
 				CombatContext.Victim = HitCharacter ? HitCharacter : nullptr;
@@ -388,7 +448,6 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 				CombatContext.CombatInfo.AttackedWeaponData = DataAsset ? Cast<UNN_WeaponDataAsset>(DataAsset) : nullptr;
 				CombatContext.CombatInfo.BulletHitPart = HitPart;
 				
-				// Get Subsystem
 				UNN_CombatSubsystem* CombatSubsystem = World->GetGameInstance()->GetSubsystem<UNN_CombatSubsystem>();
 				if (CombatSubsystem)
 				{
@@ -417,5 +476,4 @@ void UNN_WeaponObjectBase::ExecuteLineTrace()
 
 void UNN_WeaponObjectBase::OnRep_AmmoChanged()
 {
-	
 }

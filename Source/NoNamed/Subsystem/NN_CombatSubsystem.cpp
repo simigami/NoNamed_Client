@@ -1,4 +1,4 @@
-#include "NN_CombatSubsystem.h"
+﻿#include "NN_CombatSubsystem.h"
 
 #include "NoNamed/Character/NN_CharacterBase.h"
 #include "NoNamed/Character/NN_CharacterObjectBase.h"
@@ -133,7 +133,7 @@ void UNN_CombatSubsystem::HandleTryResolveCombat(const FNN_CombatContext* Combat
 	}
 
 	const int32 VictimHpBefore = CombatContext->Victim->GetHp();
-	CombatContext->Victim->ApplyDamage(FinalDamage);
+	CombatContext->Victim->RequestApplyDamage(FinalDamage);
 	const int32 VictimHpAfter = CombatContext->Victim->GetHp();
 
 	UE_LOG(LogTemp, Warning,

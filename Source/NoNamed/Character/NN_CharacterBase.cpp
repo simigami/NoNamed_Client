@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+﻿// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "NN_CharacterBase.h"
 #include "NN_PlayerController.h"
@@ -8,10 +8,13 @@
 #include "EnhancedInputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
-#include "NN_CharacterObjectBase.h"
 #include "Nonamed/Core/NN_ObjectBase.h"
 #include "Nonamed/Data/NN_CharacterDataAsset.h"
 #include "NoNamed/Character/NN_EquipmentComponent.h"
+#include "NoNamed/Character/NN_InteractionComponent.h"
+#include "NoNamed/Character/NN_ClimbComponent.h"
+#include "NoNamed/Interact/NN_InteractActorBase.h"
+#include "NoNamed/Interact/NN_InteractObjectBase.h"
 #include "NoNamed/Item/NN_InventoryComponent.h"
 #include "NoNamed/Weapon/NN_WeaponObjectBase.h"
 #include "Net/UnrealNetwork.h"
@@ -57,12 +60,15 @@ ANN_CharacterBase::ANN_CharacterBase()
 
 	InventoryComp = CreateDefaultSubobject<UNN_InventoryComponent>(TEXT("InventoryComp"));
 	EquipmentComp = CreateDefaultSubobject<UNN_EquipmentComponent>(TEXT("EquipmentComp"));
+	InteractionDetectorComp = CreateDefaultSubobject<UNN_InteractionComponent>(TEXT("InteractionDetectorComp"));
+	ClimbComp = CreateDefaultSubobject<UNN_ClimbComponent>(TEXT("ClimbComp"));
 }
 
 void ANN_CharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
+	DOREPLIFETIME_CONDITION_NOTIFY(ANN_CharacterBase, CharacterStateContext, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(ANN_CharacterBase, RepVisualState, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME(ANN_CharacterBase, Hp);
 
@@ -72,7 +78,6 @@ void ANN_CharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Apply whatever state is currently known on this instance.
 	ApplyReplicatedVisualState();
 }
 
@@ -138,7 +143,6 @@ void ANN_CharacterBase::ApplyCharacterAnimation(const FNN_CharacterAnimationCont
 		++RepVisualState.Revision;
 	}
 
-	// Bind AnimBlueprint class to the character skeletal mesh
 	if (USkeletalMeshComponent* CharacterMesh = GetMesh())
 	{
 		ApplyReplicatedVisualState();
@@ -173,25 +177,71 @@ void ANN_CharacterBase::OnRep_CharacterVisualState()
 	ApplyReplicatedVisualState();
 }
 
-void ANN_CharacterBase::ApplyDamage(int32 X)
+void ANN_CharacterBase::OnRep_CharacterState()
+{
+	switch (CharacterStateContext.CharacterState)
+	{
+	case ENN_CharacterState::ECS_Climb:
+		OnCharacterStateChangedSignature.Broadcast(CharacterStateContext.CharacterState);
+		break;
+		
+	case ENN_CharacterState::ECS_Default:
+		OnCharacterStateChangedSignature.Broadcast(CharacterStateContext.CharacterState);
+		break;
+
+	default:
+		break;
+	}
+}
+
+void ANN_CharacterBase::RequestChangeCharacterState(ENN_CharacterState NewState)
 {
 	if (HasAuthority())
 	{
-		HandleChangeHp(X);
+		ChangeState(NewState);
+		return;
+	}
+
+	ServerChangeCharacterState(NewState);
+}
+
+void ANN_CharacterBase::ChangeState(ENN_CharacterState NewState)
+{
+	CharacterStateContext = FNN_CharacterStateContext(NewState);
+	OnRep_CharacterState();
+}
+
+void ANN_CharacterBase::ServerChangeCharacterState_Implementation(ENN_CharacterState NewState)
+{
+	ChangeState(NewState);
+}
+
+UNN_WeaponObjectBase* ANN_CharacterBase::GetEquippedWeapon() const
+{
+	if (const UNN_EquipmentComponent* EquipComp = FindComponentByClass<UNN_EquipmentComponent>())
+	{
+		return EquipComp->GetEquippedWeapon();
+	}
+
+	return nullptr;
+}
+
+void ANN_CharacterBase::RequestApplyDamage(int32 DamageAmount)
+{
+	if (HasAuthority())
+	{
+		TryChangeHp(static_cast<float>(DamageAmount));
 		return;
 	}
 	
-	ServerChangeHp(X);
+	ServerChangeHp(static_cast<float>(DamageAmount));
 }
 
 void ANN_CharacterBase::OnRepHpChanged()
 {
-	// TODO: Update Health UI
-	
 	if (Hp <= ZeroHp)
 	{
 		// TODO: Handle Death Anim Delegate
-		
 	}
 }
 
@@ -230,110 +280,268 @@ void ANN_CharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 
 		if (PlayerController->FireAction)
 		{
-			EnhancedInputComponent->BindAction(PlayerController->FireAction, ETriggerEvent::Started, this, &ANN_CharacterBase::StartFire);
-			EnhancedInputComponent->BindAction(PlayerController->FireAction, ETriggerEvent::Completed, this, &ANN_CharacterBase::StopFire);
-			EnhancedInputComponent->BindAction(PlayerController->FireAction, ETriggerEvent::Canceled, this, &ANN_CharacterBase::StopFire);
+			EnhancedInputComponent->BindAction(PlayerController->FireAction, ETriggerEvent::Started, this, &ANN_CharacterBase::RequestStartFire);
+			EnhancedInputComponent->BindAction(PlayerController->FireAction, ETriggerEvent::Completed, this, &ANN_CharacterBase::RequestStopFire);
+			EnhancedInputComponent->BindAction(PlayerController->FireAction, ETriggerEvent::Canceled, this, &ANN_CharacterBase::RequestStopFire);
 		}
 		
 		if (PlayerController->ReloadAction)
 		{
-			EnhancedInputComponent->BindAction(PlayerController->ReloadAction, ETriggerEvent::Triggered, this, &ANN_CharacterBase::Reload);
+			EnhancedInputComponent->BindAction(PlayerController->ReloadAction, ETriggerEvent::Triggered, this, &ANN_CharacterBase::RequestReload);
+		}
+
+		if (PlayerController->InteractAction)
+		{
+			EnhancedInputComponent->BindAction(PlayerController->InteractAction, ETriggerEvent::Started, this, &ANN_CharacterBase::RequestInteract);
+		}
+
+		if (ClimbComp)
+		{
+			ClimbComp->BindInput(EnhancedInputComponent, PlayerController);
 		}
 	}
 }
 
-void ANN_CharacterBase::StartFire()
+void ANN_CharacterBase::RequestStartFire()
 {
 	if (HasAuthority())
 	{
-		HandleStartFire();
+		TryStartFire();
 		return;
 	}
 
-	// RPC
 	ServerStartFire();
 }
 
-void ANN_CharacterBase::StopFire()
+void ANN_CharacterBase::RequestStopFire()
 {
 	if (HasAuthority())
 	{
-		HandleStopFire();
+		TryStopFire();
 		return;
 	}
 
-	// RPC
 	ServerStopFire();
+}
+
+void ANN_CharacterBase::RequestReload()
+{
+	if (HasAuthority())
+	{
+		TryReload();
+		return;
+	}
+	
+	ServerStartReload();
+}
+
+void ANN_CharacterBase::RequestInteract()
+{
+	if (IsDead())
+	{
+		return;
+	}
+
+	if (InteractionDetectorComp)
+	{
+		InteractionDetectorComp->TryPerformInteraction();
+	}
 }
 
 void ANN_CharacterBase::ServerStartFire_Implementation()
 {
-	HandleStartFire();
+	TryStartFire();
 }
 
 void ANN_CharacterBase::ServerStopFire_Implementation()
 {
-	HandleStopFire();
+	TryStopFire();
 }
 
 void ANN_CharacterBase::ServerStartReload_Implementation()
 {
-	HandleStartReload();
+	TryReload();
 }
 
-void ANN_CharacterBase::ServerChangeHp_Implementation(float X)
+void ANN_CharacterBase::ServerChangeHp_Implementation(float DamageAmount)
 {
-	HandleChangeHp(X);
+	TryChangeHp(DamageAmount);
+}
+
+void ANN_CharacterBase::ServerInteract_Implementation(AActor* TargetActor)
+{
+	if (IsDead() || !TargetActor)
+	{
+		return;
+	}
+
+	ANN_InteractActorBase* InteractActor = Cast<ANN_InteractActorBase>(TargetActor);
+	if (InteractActor)
+	{
+		UNN_InteractObjectBase* InteractObj = Cast<UNN_InteractObjectBase>(InteractActor->SourceObject);
+		if (InteractObj)
+		{
+			FNN_InteractRequestContext RequestCtx;
+			RequestCtx.Instigator = this;
+			RequestCtx.Key = GetName();
+
+			InteractObj->TryInteract(&RequestCtx);
+		}
+	}
+}
+
+bool ANN_CharacterBase::CanStartFire() const
+{
+	if (IsDead())
+	{
+		return false;
+	}
+
+	return GetEquippedWeapon() != nullptr;
+}
+
+void ANN_CharacterBase::TryStartFire()
+{
+	if (!CanStartFire())
+	{
+		FallbackStartFire();
+		return;
+	}
+
+	HandleStartFire();
+}
+
+void ANN_CharacterBase::FallbackStartFire()
+{
 }
 
 void ANN_CharacterBase::HandleStartFire()
 {
-	if (const UNN_EquipmentComponent* EquipComp = FindComponentByClass<UNN_EquipmentComponent>())
+	StartFire();
+}
+
+void ANN_CharacterBase::StartFire()
+{
+	if (UNN_WeaponObjectBase* Weapon = GetEquippedWeapon())
 	{
-		if (UNN_WeaponObjectBase* Weapon = EquipComp->GetEquippedWeapon())
+		if (!Weapon->TryStartFire())
 		{
-			Weapon->StartFire();
+			FallbackStartFire();
+			return;
 		}
+		
+		ChangeState(ENN_CharacterState::ECS_Shoot);
 	}
+}
+
+bool ANN_CharacterBase::CanStopFire() const
+{
+	return GetEquippedWeapon() != nullptr;
+}
+
+void ANN_CharacterBase::TryStopFire()
+{
+	if (!CanStopFire())
+	{
+		FallbackStopFire();
+		return;
+	}
+
+	HandleStopFire();
+}
+
+void ANN_CharacterBase::FallbackStopFire()
+{
 }
 
 void ANN_CharacterBase::HandleStopFire()
 {
-	if (const UNN_EquipmentComponent* EquipComp = FindComponentByClass<UNN_EquipmentComponent>())
+	StopFire();
+}
+
+void ANN_CharacterBase::StopFire()
+{
+	if (UNN_WeaponObjectBase* Weapon = GetEquippedWeapon())
 	{
-		if (UNN_WeaponObjectBase* Weapon = EquipComp->GetEquippedWeapon())
+		if (!Weapon->TryStopFire())
 		{
-			Weapon->StopFire();
+			FallbackStartFire();
+			return;
 		}
+		
+		ChangeState(ENN_CharacterState::ECS_Idle);
 	}
+}
+
+bool ANN_CharacterBase::CanReload() const
+{
+	if (IsDead())
+	{
+		return false;
+	}
+
+	const UNN_WeaponObjectBase* Weapon = GetEquippedWeapon();
+	return Weapon && Weapon->CanReload();
+}
+
+void ANN_CharacterBase::TryReload()
+{
+	if (!CanReload())
+	{
+		FallbackReload();
+		return;
+	}
+
+	HandleReload();
+}
+
+void ANN_CharacterBase::FallbackReload()
+{
+}
+
+void ANN_CharacterBase::HandleReload()
+{
+	Reload();
 }
 
 void ANN_CharacterBase::Reload()
 {
-	if (HasAuthority())
+	ChangeState(ENN_CharacterState::ECS_Reload);
+	
+	if (UNN_WeaponObjectBase* Weapon = GetEquippedWeapon())
 	{
-		HandleStartReload();
+		Weapon->TryReload();
+	}
+}
+
+bool ANN_CharacterBase::CanChangeHp(float DamageAmount) const
+{
+	return !IsDead() && DamageAmount > 0.0f;
+}
+
+void ANN_CharacterBase::TryChangeHp(float DamageAmount)
+{
+	if (!CanChangeHp(DamageAmount))
+	{
+		FallbackChangeHp(DamageAmount);
 		return;
 	}
-	
-	// RPC
-	ServerStartReload();
+
+	HandleChangeHp(DamageAmount);
 }
 
-void ANN_CharacterBase::HandleStartReload()
+void ANN_CharacterBase::FallbackChangeHp(float DamageAmount)
 {
-	if (const UNN_EquipmentComponent* EquipComp = FindComponentByClass<UNN_EquipmentComponent>())
-	{
-		if (UNN_WeaponObjectBase* Weapon = EquipComp->GetEquippedWeapon())
-		{
-			Weapon->TryReload();
-		}
-	}
 }
 
-void ANN_CharacterBase::HandleChangeHp(float X)
+void ANN_CharacterBase::HandleChangeHp(float DamageAmount)
 {
-	Hp = FMath::Clamp(Hp-X, ZeroHp, MaxHp);
+	ChangeHp(DamageAmount);
+}
+
+void ANN_CharacterBase::ChangeHp(float DamageAmount)
+{
+	Hp = FMath::Clamp(Hp - static_cast<int32>(DamageAmount), ZeroHp, MaxHp);
 }
 
 void ANN_CharacterBase::Move(const FInputActionValue& Value)

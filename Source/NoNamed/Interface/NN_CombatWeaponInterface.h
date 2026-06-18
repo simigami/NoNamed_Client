@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "UObject/Interface.h"
@@ -11,27 +11,35 @@ class UNN_CombatWeaponInterface : public UInterface
 };
 
 /**
- * Interface for combat weapon interactions (firing, reloading).
+ * Interface for combat weapon interactions using the Try / Can / Handle / Fallback / Action flow.
  */
 class NONAMED_API INN_CombatWeaponInterface
 {
 	GENERATED_BODY()
 
 public:
-	/** Checks if the weapon is in a state where it can fire */
-	virtual bool CanFire() const;
+	virtual bool CanStartFire() const = 0;
+	virtual bool TryStartFire() = 0;
+	virtual void FallbackStartFire() = 0;
+	virtual void HandleStartFire() = 0;
+	virtual void StartFire() = 0;
 
-	/** Starts the firing sequence */
-	virtual void StartFire();
+	virtual bool CanStopFire() const = 0;
+	virtual bool TryStopFire() = 0;
+	virtual void FallbackStopFire() = 0;
+	virtual void HandleStopFire() = 0;
+	virtual void StopFire() = 0;
 
-	/** Stops the firing sequence */
-	virtual void StopFire();
+	virtual bool CanFireShot() const = 0;
+	virtual bool TryFireShot() = 0;
+	virtual void FallbackFireShot() = 0;
+	virtual void HandleFireShot() = 0;
+	virtual void FireShot() = 0;
 
-	/** Checks if the weapon can be reloaded */
-	virtual bool CanReload() const;
-
-	/** Executes the reload sequence */
-	virtual void Reload();
-	
-	virtual void FinishReload();
+	virtual bool CanReload() const = 0;
+	virtual bool TryReload() = 0;
+	virtual void FallbackReload() = 0;
+	virtual void HandleReload() = 0;
+	virtual void Reload() = 0;
+	virtual void FinishReload() = 0;
 };

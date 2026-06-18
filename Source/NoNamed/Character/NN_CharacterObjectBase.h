@@ -6,6 +6,7 @@
 #include "NoNamed/Core/NN_ObjectBase.h"
 #include "NN_CharacterObjectBase.generated.h"
 
+struct FNN_CharacterStateContext;
 class AController;
 class AActor;
 class APlayerState;
@@ -56,6 +57,8 @@ public:
 	 */
 	virtual ANN_CharacterBase* SpawnCharacter(UWorld* World, const FTransform& SpawnTransform, const FNN_CharacterRuntimeSpawnContext* RuntimeCtx = nullptr);
 	virtual void AssembleCharacterSpawnContext(FNN_CharacterObjectSpawnContext& OutContext) const override;
+	
+	void SetCharacterStateContext(const FNN_CharacterStateContext Context) const;
 	
 	// Death Section
 public:

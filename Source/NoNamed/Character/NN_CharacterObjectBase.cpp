@@ -68,6 +68,11 @@ void UNN_CharacterObjectBase::AssembleCharacterSpawnContext(FNN_CharacterObjectS
 	}
 }
 
+void UNN_CharacterObjectBase::SetCharacterStateContext(const FNN_CharacterStateContext Context) const
+{
+	
+}
+
 void UNN_CharacterObjectBase::HandleCharacterDeath()
 {
 	if (bIsDead)
