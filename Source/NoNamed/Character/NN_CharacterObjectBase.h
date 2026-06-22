@@ -6,6 +6,7 @@
 #include "NoNamed/Core/NN_ObjectBase.h"
 #include "NN_CharacterObjectBase.generated.h"
 
+struct FNN_CharacterStateContext;
 class AController;
 class AActor;
 class APlayerState;
@@ -35,15 +36,6 @@ struct FNN_CharacterRuntimeSpawnContext
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Runtime")
 	FNN_CharacterOwnershipContext Ownership;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Runtime")
-	int32 TeamId = INDEX_NONE;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Runtime")
-	bool bIsPlayer = false;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Runtime")
-	bool bInitASC = true;
 };
 
 /**
@@ -66,6 +58,17 @@ public:
 	virtual ANN_CharacterBase* SpawnCharacter(UWorld* World, const FTransform& SpawnTransform, const FNN_CharacterRuntimeSpawnContext* RuntimeCtx = nullptr);
 	virtual void AssembleCharacterSpawnContext(FNN_CharacterObjectSpawnContext& OutContext) const override;
 	
+	void SetCharacterStateContext(const FNN_CharacterStateContext Context) const;
+	
+	// Death Section
+public:
+	void HandleCharacterDeath();
+	bool IsDead() const { return bIsDead; }
+
+protected:
+	UPROPERTY(VisibleInstanceOnly, Category = "Stats|KDA")
+	bool bIsDead = false;
+
 protected:
 	/** Step 1: pre-spawn initialization */
 	virtual void PreInit(const FNN_CharacterRuntimeSpawnContext* RuntimeCtx);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UObject/ObjectKey.h"
 #include "NoNamed/Data/NN_DataAsset.h"
 #include "NN_ObjectBase.generated.h"
 
@@ -33,7 +34,21 @@ public:
 
 	/** Spawns the world-representation actor via DeferredSpawn (distinct from UE SpawnActor) */
 	virtual AActor* SpawnIntoWorld(UWorld* World, const FTransform& SpawnTransform);
+	
+public:
+	TObjectPtr<UNN_ObjectBase> GetChildObject(const FName Name);
+	inline TObjectPtr<UNN_ObjectBase> GetParentObject() {return ParentObject; };
+	
+	bool SetChildObject(const FName Name, UNN_ObjectBase* Child);
+	inline void SetParentObject(UNN_ObjectBase* Parent) { ParentObject = Parent; };
 
 protected:
 	virtual void OnSpawnedActorCreated(AActor* Actor, const FNN_ObjectSpawnContext& Context);
+	
+private:
+	UPROPERTY(VisibleInstanceOnly, Category = "NN|Objects")
+	TMap<FName, TObjectPtr<UNN_ObjectBase>> ChildObjects;
+	
+	UPROPERTY(VisibleInstanceOnly, Category = "NN|Objects")
+	TObjectPtr<UNN_ObjectBase> ParentObject = nullptr;
 };

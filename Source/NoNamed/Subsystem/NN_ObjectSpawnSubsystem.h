@@ -22,4 +22,5 @@ public:
 	/** Creates and returns a UNN_ObjectBase via the DataAsset's CreateInstance */
 	UFUNCTION(BlueprintCallable, Category = "NN|Spawning", meta = (DisplayName = "Create Instance"))
 	UNN_ObjectBase* CreateObject(UNN_DataAsset* DataAsset);
+	UNN_ObjectBase* CreateObject(UNN_ObjectBase* ParentObject, UNN_DataAsset* DataAsset) const;
 };

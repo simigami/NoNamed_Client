@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "NoNamed/Item/NN_ItemObjectBase.h"
@@ -26,22 +26,38 @@ public:
 	
 	UFUNCTION(BlueprintPure, Category = "Weapon")
 	int32 GetWeaponSemiAutoCount() const;
-
-	// TODO: Reload related function should go protected, and only invoke TryReload in outside (Character...)
-	void TryReload();
+	
+	UFUNCTION(Blueprintable, Category = "Drop")
+	void DropToWorld(const FVector& Location, const FRotator& Rotation);
 	
 	//~ Begin INN_CombatWeaponInterface interface
-	virtual bool CanFire() const override;
+	virtual bool CanStartFire() const override;
+	virtual bool TryStartFire() override;
+	virtual void FallbackStartFire() override;
+	virtual void HandleStartFire() override;
 	virtual void StartFire() override;
+
+	virtual bool CanStopFire() const override;
+	virtual bool TryStopFire() override;
+	virtual void FallbackStopFire() override;
+	virtual void HandleStopFire() override;
 	virtual void StopFire() override;
+
+	virtual bool CanFireShot() const override;
+	virtual bool TryFireShot() override;
+	virtual void FallbackFireShot() override;
+	virtual void HandleFireShot() override;
+	virtual void FireShot() override;
+
 	virtual bool CanReload() const override;
+	virtual bool TryReload() override;
+	virtual void FallbackReload() override;
+	virtual void HandleReload() override;
 	virtual void Reload() override;
-	virtual void FinishReload() override;;
+	virtual void FinishReload() override;
 	//~ End INN_CombatWeaponInterface interface
 
 protected:
-	void FireShot();
-	void TryFireShot();
 	void ExecuteLineTrace();
 	
 	UPROPERTY(VisibleAnywhere, Replicated, Category = "Weapon|State")
@@ -56,7 +72,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, ReplicatedUsing=OnRep_AmmoChanged, Category = "Weapon|State")
 	int32 CurrentAmmo = 0;
 	
-	// For Execute Delegate for UI Purpoose, etc..
 	UFUNCTION()
 	void OnRep_AmmoChanged();
 
@@ -69,9 +84,8 @@ protected:
 	/** World time when StartFire was called (-1 = not firing) */
 	double FirePressTime = -1.0;
 
+	float PreparedReloadTime = 0.0f;
+
 	FTimerHandle FireTimerHandle;
 	FTimerHandle ReloadTimerHandle;
-	
-	// TODO: Reload Animation + RPC
-protected:
 };

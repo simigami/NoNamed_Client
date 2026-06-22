@@ -8,6 +8,19 @@ class UStaticMesh;
 class USkeletalMesh;
 class UNN_ObjectBase;
 
+/** Debug Context */
+USTRUCT()
+struct FNN_ObjectDebugContext
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "DebugCtx")
+	bool bIsDebug = false;
+	
+	UPROPERTY(EditAnywhere, Category = "DebugCtx")
+	bool bIsTraceShowOnEditor = false;
+};
+
 /** IdentityCtx data (ID, display name, etc.) */
 USTRUCT()
 struct FNN_ObjectIdentityContext
@@ -51,6 +64,8 @@ struct FNN_ObjectSpawnContext
 
 	UPROPERTY(EditAnywhere, Category = "Spawn")
 	FNN_ObjectMeshContext MeshCtx;
+	
+	virtual ~FNN_ObjectSpawnContext() = default;
 };
 
 /**
@@ -69,6 +84,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Visual")
 	FNN_ObjectMeshContext Mesh;
 
+	UPROPERTY(EditAnywhere, Category = "DebugCtx")
+	FNN_ObjectDebugContext Debug;
+
 	/** UObject logic instance class to create from this asset */
 	UPROPERTY(EditAnywhere, Category = "Spawn")
 	TSubclassOf<UNN_ObjectBase> ObjectClass;
@@ -82,4 +100,7 @@ public:
 	/** Creates a runtime UObject logic instance from this data asset */
 	UFUNCTION(BlueprintCallable, Category = "NN|Instance")
 	virtual UNN_ObjectBase* CreateInstance(UObject* Outer);
+
+	/** Overload to create a child instance and automatically register it in the parent */
+	virtual UNN_ObjectBase* CreateInstance(UNN_ObjectBase* ParentObject);
 };
