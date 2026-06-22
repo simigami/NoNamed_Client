@@ -29,6 +29,8 @@ public:
 	virtual void HandleInteract(const FNN_InteractRequestContext* RequestCtx) override;
 	virtual void Interact(const FNN_InteractRequestContext* RequestCtx) override;
 	virtual void EndInteract(const FNN_InteractRequestContext* RequestCtx) override;
+	virtual void TryExit(const FNN_InteractRequestContext* RequestCtx) override;
+	virtual bool CanExit(const FNN_InteractRequestContext* RequestCtx) const override;
 
 	FNN_InteractRequestContext* GetInteractingActor(const FString& Key) { return InteractingActors.Find(Key); };
 	const FNN_InteractRequestContext* GetInteractingActor(const FString& Key) const { return InteractingActors.Find(Key); };
@@ -42,6 +44,11 @@ public:
 	void SetInteractingActor(const FString& Key, const FNN_InteractRequestContext* UserInfo) { InteractingActors.Add(Key, *UserInfo); };
 
 protected:
+	virtual void BuildInteractResponse(const FNN_InteractRequestContext* RequestCtx, FNN_InteractResponseContext& OutResponseCtx) const;
+	virtual void BuildInteractEndResponse(const FNN_InteractRequestContext* RequestCtx, FNN_InteractResponseContext& OutResponseCtx) const;
+	void NotifyInteractSuccess(const FNN_InteractRequestContext* RequestCtx, const FNN_InteractResponseContext& ResponseCtx) const;
+	void NotifyInteractEnd(const FNN_InteractRequestContext* RequestCtx, const FNN_InteractResponseContext& ResponseCtx) const;
+
 	bool IsInteractorInRange(const AActor* Instigator, const FNN_InteractContext& Ctx) const;
 	bool PassesMaxUsersLimit(const AActor* Instigator, const FNN_InteractContext& Ctx) const;
 	bool PassesUsageLimits(const FNN_InteractContext& Ctx) const;

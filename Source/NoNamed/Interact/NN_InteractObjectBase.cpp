@@ -111,6 +111,59 @@ void UNN_InteractObjectBase::Interact(const FNN_InteractRequestContext* RequestC
 		++ActiveSession->UseCount;
 		ActiveSession->InteractingTime = FDateTime::Now();
 	}
+
+	FNN_InteractResponseContext ResponseCtx;
+	BuildInteractResponse(RequestCtx, ResponseCtx);
+
+	if (ResponseCtx.Type != ENN_InteractionType::None)
+	{
+		NotifyInteractSuccess(RequestCtx, ResponseCtx);
+	}
+}
+
+void UNN_InteractObjectBase::BuildInteractResponse(
+	const FNN_InteractRequestContext* RequestCtx,
+	FNN_InteractResponseContext& OutResponseCtx) const
+{
+}
+
+void UNN_InteractObjectBase::NotifyInteractSuccess(
+	const FNN_InteractRequestContext* RequestCtx,
+	const FNN_InteractResponseContext& ResponseCtx) const
+{
+	if (!RequestCtx)
+	{
+		return;
+	}
+
+	if (ANN_CharacterBase* Character = Cast<ANN_CharacterBase>(RequestCtx->Instigator))
+	{
+		Character->OnInteractSuccessSignature.Broadcast(ResponseCtx);
+	}
+}
+
+bool UNN_InteractObjectBase::CanExit(const FNN_InteractRequestContext* RequestCtx) const
+{
+	if (!RequestCtx || !RequestCtx->Instigator)
+	{
+		return false;
+	}
+
+	const FString LookupKey = RequestCtx->Key.IsEmpty()
+		? RequestCtx->Instigator->GetName()
+		: RequestCtx->Key;
+
+	return InteractingActors.Contains(LookupKey);
+}
+
+void UNN_InteractObjectBase::TryExit(const FNN_InteractRequestContext* RequestCtx)
+{
+	if (!CanExit(RequestCtx))
+	{
+		return;
+	}
+
+	EndInteract(RequestCtx);
 }
 
 void UNN_InteractObjectBase::EndInteract(const FNN_InteractRequestContext* RequestCtx)
@@ -120,7 +173,19 @@ void UNN_InteractObjectBase::EndInteract(const FNN_InteractRequestContext* Reque
 		return;
 	}
 
-	InteractingActors.Remove(RequestCtx->Key);
+	const FString LookupKey = RequestCtx->Key.IsEmpty() && RequestCtx->Instigator
+		? RequestCtx->Instigator->GetName()
+		: RequestCtx->Key;
+
+	InteractingActors.Remove(LookupKey);
+
+	FNN_InteractResponseContext ResponseCtx;
+	BuildInteractEndResponse(RequestCtx, ResponseCtx);
+
+	if (ResponseCtx.Type != ENN_InteractionType::None)
+	{
+		NotifyInteractEnd(RequestCtx, ResponseCtx);
+	}
 
 	if (ANN_CharacterBase* Character = Cast<ANN_CharacterBase>(RequestCtx->Instigator))
 	{
@@ -128,6 +193,31 @@ void UNN_InteractObjectBase::EndInteract(const FNN_InteractRequestContext* Reque
 		{
 			Detector->ClearInteractActor();
 		}
+	}
+}
+
+void UNN_InteractObjectBase::BuildInteractEndResponse(
+	const FNN_InteractRequestContext* RequestCtx,
+	FNN_InteractResponseContext& OutResponseCtx) const
+{
+	if (RequestCtx)
+	{
+		OutResponseCtx.EndReason = RequestCtx->EndReason;
+	}
+}
+
+void UNN_InteractObjectBase::NotifyInteractEnd(
+	const FNN_InteractRequestContext* RequestCtx,
+	const FNN_InteractResponseContext& ResponseCtx) const
+{
+	if (!RequestCtx)
+	{
+		return;
+	}
+
+	if (ANN_CharacterBase* Character = Cast<ANN_CharacterBase>(RequestCtx->Instigator))
+	{
+		Character->OnInteractEndSignature.Broadcast(ResponseCtx);
 	}
 }
 

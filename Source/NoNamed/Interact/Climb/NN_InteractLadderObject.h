@@ -35,14 +35,17 @@ public:
 
 	virtual FVector GetClimbUpVector_Implementation() const override;
 
-
 	virtual bool CanInteract(const FNN_InteractRequestContext* RequestCtx) const override;
 	virtual void TryInteract(const FNN_InteractRequestContext* RequestCtx) override;
 	virtual void FallbackInteract(const FNN_InteractRequestContext* RequestCtx) override;
 	virtual void HandleInteract(const FNN_InteractRequestContext* RequestCtx) override;
-	virtual void Interact(const FNN_InteractRequestContext* RequestCtx) override;
+	virtual bool CanExit(const FNN_InteractRequestContext* RequestCtx) const override;
+	virtual void TryExit(const FNN_InteractRequestContext* RequestCtx) override;
 
 protected:
+	virtual void BuildInteractResponse(const FNN_InteractRequestContext* RequestCtx, FNN_InteractResponseContext& OutResponseCtx) const override;
+	virtual void BuildInteractEndResponse(const FNN_InteractRequestContext* RequestCtx, FNN_InteractResponseContext& OutResponseCtx) const override;
+
 	bool IsInteractorFacingLadder(const FNN_InteractRequestContext* RequestCtx) const;
 	bool IsInteractorPhysicsValid(const FNN_InteractRequestContext* RequestCtx) const;
 

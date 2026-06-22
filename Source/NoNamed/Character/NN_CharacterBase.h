@@ -10,6 +10,7 @@
 #include "NoNamed/Interface/NN_CombatCharacterInterface.h"
 #include "NoNamed/Interface/NN_ObjectActorInterface.h"
 #include "NoNamed/types.h"
+#include "NoNamed/Interface/NN_InteractableObjectInterface.h"
 #include "NN_CharacterBase.generated.h"
 
 class UNN_WeaponDataAsset;
@@ -27,6 +28,7 @@ class UNN_EquipmentComponent;
 class UNN_InteractionComponent;
 class UNN_ClimbComponent;
 class USkeletalMesh;
+struct FNN_InteractActorChangedContext;
 
 UENUM(BlueprintType)
 enum class ENN_CharacterState : uint8
@@ -61,6 +63,8 @@ struct FNN_CharacterStateContext
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnCharacterStateChanged, ENN_CharacterState);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnInteractSuccessSignature, const FNN_InteractResponseContext&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnInteractEndSignature, const FNN_InteractResponseContext&);
 
 USTRUCT()
 struct FNN_CharacterVisualRepState
@@ -138,6 +142,7 @@ public:
 	//~ End Animation Info
 	
 	UNN_ClimbComponent* GetClimbComp() const { return ClimbComp; }
+	void SetLocomotionMode(ENN_LocomotionMode NewMode);
 
 	//~ Begin INN_ObjectActorInterface Interface
 	virtual void ApplySpawnContext(const FNN_ObjectSpawnContext& Context) override;
@@ -199,8 +204,11 @@ protected:
 
 	void ApplyIdentityContext(const FNN_ObjectIdentityContext& Identity);
 	void ApplyMeshContext(const FNN_ObjectMeshContext& Mesh);
-	
-protected:
+	void OnInteractSuccess(const FNN_InteractResponseContext& ResponseCtx);
+	void OnInteractEnd(const FNN_InteractResponseContext& ResponseCtx);
+	void OnInteractActorReplicationChanged(const FNN_InteractActorChangedContext& Context);
+	void ApplyLocomotionMode(ENN_LocomotionMode NewMode);
+
 	UFUNCTION(Server, Reliable)
 	void ServerStartFire();
 
@@ -231,6 +239,8 @@ protected:
 public:
 	bool IsDead() const { return Hp <= ZeroHp; }
 	FOnCharacterStateChanged OnCharacterStateChangedSignature;
+	FOnInteractSuccessSignature OnInteractSuccessSignature;
+	FOnInteractEndSignature OnInteractEndSignature;
 	
 private:
 	UPROPERTY(ReplicatedUsing=OnRep_CharacterState, VisibleInstanceOnly, Category="Replication|State")

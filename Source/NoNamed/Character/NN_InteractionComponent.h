@@ -8,6 +8,19 @@ class ANN_InteractActorBase;
 class ANN_CharacterBase;
 class UNN_InteractObjectBase;
 
+/** Replicated active interact session state after InteractActor changes. */
+USTRUCT(BlueprintType)
+struct FNN_InteractActorChangedContext
+{
+	GENERATED_BODY()
+
+	/** Active interact actor. Null when the interact session was cleared. */
+	UPROPERTY(BlueprintReadOnly, Category = "Interact")
+	TObjectPtr<ANN_InteractActorBase> ActiveInteractActor = nullptr;
+};
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnInteractActorChangedSignature, const FNN_InteractActorChangedContext&);
+
 /**
  * Component to detect interactable actors in front of the character.
  * Performs a line trace every 0.25 seconds and manages interaction state.
@@ -46,9 +59,11 @@ public:
 	void SetInteractActor(ANN_InteractActorBase* InInteractActor);
 	void ClearInteractActor();
 
+	FOnInteractActorChangedSignature OnInteractActorChangedSignature;
+
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interact")
-	float TraceDistance = 300.0f;
+	float TraceDistance = 60.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interact")
 	float TraceInterval = 0.25f;

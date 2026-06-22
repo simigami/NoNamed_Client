@@ -4,7 +4,6 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NoNamed/Character/NN_CharacterBase.h"
-#include "NoNamed/Character/NN_ClimbComponent.h"
 #include "UObject/UObjectGlobals.h"
 
 bool UNN_InteractLadderObject::IsInteractorFacingLadder(const FNN_InteractRequestContext* RequestCtx) const
@@ -106,20 +105,47 @@ void UNN_InteractLadderObject::HandleInteract(const FNN_InteractRequestContext* 
 	Super::HandleInteract(RequestCtx);
 }
 
-void UNN_InteractLadderObject::Interact(const FNN_InteractRequestContext* RequestCtx)
+void UNN_InteractLadderObject::BuildInteractResponse(
+	const FNN_InteractRequestContext* RequestCtx,
+	FNN_InteractResponseContext& OutResponseCtx) const
 {
-	Super::Interact(RequestCtx);
+	OutResponseCtx.Type = ENN_InteractionType::Enter;
+	OutResponseCtx.LocomotionMode = ENN_LocomotionMode::Ladder;
+	OutResponseCtx.TargetActor = SpawnedActor;
+}
 
-	if (!RequestCtx || !RequestCtx->Instigator)
+void UNN_InteractLadderObject::BuildInteractEndResponse(
+	const FNN_InteractRequestContext* RequestCtx,
+	FNN_InteractResponseContext& OutResponseCtx) const
+{
+	Super::BuildInteractEndResponse(RequestCtx, OutResponseCtx);
+	OutResponseCtx.Type = ENN_InteractionType::Exit;
+	OutResponseCtx.LocomotionMode = ENN_LocomotionMode::Default;
+	OutResponseCtx.TargetActor = SpawnedActor;
+}
+
+bool UNN_InteractLadderObject::CanExit(const FNN_InteractRequestContext* RequestCtx) const
+{
+	if (!Super::CanExit(RequestCtx))
+	{
+		return false;
+	}
+
+	const ANN_CharacterBase* Character = Cast<ANN_CharacterBase>(RequestCtx->Instigator);
+	if (!Character)
+	{
+		return false;
+	}
+
+	return Character->GetCharacterState() == ENN_CharacterState::ECS_Climb;
+}
+
+void UNN_InteractLadderObject::TryExit(const FNN_InteractRequestContext* RequestCtx)
+{
+	if (!CanExit(RequestCtx))
 	{
 		return;
 	}
 
-	if (ANN_CharacterBase* InstigatorCharacter = Cast<ANN_CharacterBase>(RequestCtx->Instigator))
-	{
-		if (UNN_ClimbComponent* ClimbComp = InstigatorCharacter->GetClimbComp())
-		{
-			ClimbComp->BeginClimb(this);
-		}
-	}
+	EndInteract(RequestCtx);
 }

@@ -1,5 +1,4 @@
 #include "NN_InteractionComponent.h"
-#include "NoNamed/Character/NN_ClimbComponent.h"
 #include "NoNamed/Interact/NN_InteractActorBase.h"
 #include "NoNamed/Interact/NN_InteractObjectBase.h"
 #include "NoNamed/Interact/NN_InteractDataAsset.h"
@@ -250,13 +249,9 @@ void UNN_InteractionComponent::ClearInteractActor()
 
 void UNN_InteractionComponent::OnRep_InteractActor()
 {
-	if (ANN_CharacterBase* Character = Cast<ANN_CharacterBase>(GetOwner()))
-	{
-		if (UNN_ClimbComponent* ClimbComp = Character->GetClimbComp())
-		{
-			ClimbComp->OnInteractActorUpdated();
-		}
-	}
+	FNN_InteractActorChangedContext Context;
+	Context.ActiveInteractActor = InteractActor;
+	OnInteractActorChangedSignature.Broadcast(Context);
 }
 
 void UNN_InteractionComponent::UpdateInteractionUI(bool bShowPrompt, const FString& PromptText)

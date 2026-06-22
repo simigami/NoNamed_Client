@@ -2,6 +2,10 @@
 
 #include "DrawDebugHelpers.h"
 #include "NN_InteractDataAsset.h"
+#include "NN_InteractObjectBase.h"
+#include "NoNamed/Character/NN_CharacterBase.h"
+#include "NoNamed/Character/NN_InteractionComponent.h"
+#include "NoNamed/Interface/NN_InteractableObjectInterface.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
@@ -48,7 +52,24 @@ void ANN_InteractActorBase::OnConstruction(const FTransform& Transform)
 void ANN_InteractActorBase::OnComponentBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	
+}
+
+void ANN_InteractActorBase::TryExit(const FNN_InteractRequestContext* RequestCtx)
+{
+	if (UNN_InteractObjectBase* InteractObj = Cast<UNN_InteractObjectBase>(SourceObject))
+	{
+		InteractObj->TryExit(RequestCtx);
+	}
+}
+
+bool ANN_InteractActorBase::IsActorInteractingWithMe(const ANN_CharacterBase* Character) const
+{
+	if (!Character || !Character->InteractionDetectorComp)
+	{
+		return false;
+	}
+
+	return Character->InteractionDetectorComp->GetInteractActor() == this;
 }
 
 void ANN_InteractActorBase::BeginPlay()

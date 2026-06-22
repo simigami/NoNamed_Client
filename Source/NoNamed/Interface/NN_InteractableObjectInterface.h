@@ -7,6 +7,35 @@
 
 #include "NN_InteractableObjectInterface.generated.h"
 
+class UAnimMontage;
+
+UENUM(BlueprintType)
+enum class ENN_InteractionType : uint8
+{
+	None = 0			UMETA(DisplayName = "None"),
+	Enter					UMETA(DisplayName = "Enter"),
+	Exit						UMETA(DisplayName = "Exit"),
+	Use						UMETA(DisplayName = "Use"),
+};
+
+UENUM(BlueprintType)
+enum class ENN_LocomotionMode : uint8
+{
+	Default = 0		UMETA(DisplayName = "Default"),
+	Ladder				UMETA(DisplayName = "Ladder"),
+	ZipLine				UMETA(DisplayName = "ZipLine"),
+};
+
+UENUM(BlueprintType)
+enum class ENN_InteractEndReason : uint8
+{
+	Success = 0		UMETA(DisplayName = "Success"),
+	Cancel				UMETA(DisplayName = "Cancel"),
+	ForceExit			UMETA(DisplayName = "Force Exit"),
+	JumpExit			UMETA(DisplayName = "Jump Exit"),
+	Death					UMETA(DisplayName = "Death"),
+};
+
 USTRUCT(BlueprintType)
 struct FNN_InteractRequestContext
 {
@@ -27,6 +56,33 @@ struct FNN_InteractRequestContext
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interact")
 	FDateTime InteractingTime;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interact")
+	ENN_InteractEndReason EndReason = ENN_InteractEndReason::Success;
+};
+
+USTRUCT(BlueprintType)
+struct FNN_InteractResponseContext
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Interact")
+	ENN_InteractionType Type = ENN_InteractionType::None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Interact")
+	ENN_LocomotionMode LocomotionMode = ENN_LocomotionMode::Default;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Interact")
+	TObjectPtr<AActor> TargetActor = nullptr;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Interact")
+	bool bUseAnimation = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Interact")
+	TObjectPtr<UAnimMontage> Montage = nullptr;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Interact")
+	ENN_InteractEndReason EndReason = ENN_InteractEndReason::Success;
 };
 
 // This class does not need to be modified.
@@ -53,4 +109,7 @@ public:
 	virtual void HandleInteract(const FNN_InteractRequestContext* RequestCtx) = 0;
 	virtual void Interact(const FNN_InteractRequestContext* RequestCtx) = 0;
 	virtual void EndInteract(const FNN_InteractRequestContext* RequestCtx) = 0;
+	
+	virtual void TryExit(const FNN_InteractRequestContext* RequestCtx) = 0;
+	virtual bool CanExit(const FNN_InteractRequestContext* RequestCtx) const = 0;
 };

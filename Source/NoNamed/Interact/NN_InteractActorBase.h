@@ -6,11 +6,13 @@
 #include "NN_InteractActorBase.generated.h"
 
 struct FNN_InteractableObjectSpawnContext;
+struct FNN_InteractRequestContext;
 class UCapsuleComponent;
 class USphereComponent;
 class UBoxComponent;
 class UNN_InteractDataAsset;
 struct FNN_InteractRangeTransform;
+class ANN_CharacterBase;
 /**
  * Base world representation for interactable objects.
  */
@@ -28,6 +30,8 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Interact")
 	bool bCanInteract = false;
+
+	virtual void TryExit(const FNN_InteractRequestContext* RequestCtx);
 	
 	UFUNCTION()
 	void OnComponentBeginOverlap(
@@ -47,6 +51,7 @@ protected:
 	void ApplyCollisionContext(const FNN_InteractableObjectSpawnContext& Context) const;
 	void DrawInteractRangeDebug() const;
 	FTransform GetRangeWorldTransform(const FNN_InteractRangeTransform& Range) const;
+	bool IsActorInteractingWithMe(const ANN_CharacterBase* Character) const;
 
 private:
 	UPROPERTY(EditAnywhere, Category="Object")

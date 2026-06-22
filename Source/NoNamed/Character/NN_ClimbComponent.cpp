@@ -1,21 +1,32 @@
 #include "NN_ClimbComponent.h"
 
+#include "NN_CharacterAnimInstance.h"
 #include "NN_CharacterBase.h"
 #include "NN_PlayerController.h"
 #include "EnhancedInputComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NoNamed/Character/NN_InteractionComponent.h"
+#include "NoNamed/Interact/Climb/NN_InteractLadderObject.h"
 #include "NoNamed/Interact/NN_InteractActorBase.h"
 #include "NoNamed/Interact/NN_InteractObjectBase.h"
 #include "NoNamed/Interact/Climb/NN_ClimbDataAsset.h"
 #include "NoNamed/Interface/NN_ClimbableObjectInterface.h"
+#include "NoNamed/Interface/NN_InteractableObjectInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/UObjectGlobals.h"
 
 UNN_ClimbComponent::UNN_ClimbComponent()
 {
-	PrimaryComponentTick.bCanEverTick = false;
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 	SetIsReplicatedByDefault(true);
+}
+
+void UNN_ClimbComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	UpdateLadderAnimState();
 }
 
 void UNN_ClimbComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -69,6 +80,38 @@ bool UNN_ClimbComponent::IsClimbing() const
 	return Character->GetCharacterState() == ENN_CharacterState::ECS_Climb;
 }
 
+bool UNN_ClimbComponent::IsClimbableInteractActor(const ANN_InteractActorBase* InteractActor) const
+{
+	if (!InteractActor)
+	{
+		return false;
+	}
+
+	const UNN_InteractObjectBase* InteractObject = Cast<UNN_InteractObjectBase>(InteractActor->SourceObject);
+	return InteractObject
+		&& InteractObject->GetClass()->ImplementsInterface(UNN_ClimbableObjectInterface::StaticClass());
+}
+
+void UNN_ClimbComponent::HandleInteractActorReplicationChanged(const FNN_InteractActorChangedContext& Context)
+{
+	if (!Context.ActiveInteractActor)
+	{
+		const ANN_CharacterBase* Character = GetOwnerCharacter();
+		if (Character && Character->GetCharacterState() == ENN_CharacterState::ECS_Climb)
+		{
+			StopClimbVisualState();
+		}
+		return;
+	}
+
+	if (!IsClimbableInteractActor(Context.ActiveInteractActor))
+	{
+		return;
+	}
+
+	OnInteractActorUpdated();
+}
+
 void UNN_ClimbComponent::OnInteractActorUpdated()
 {
 	const ANN_CharacterBase* Character = GetOwnerCharacter();
@@ -76,7 +119,7 @@ void UNN_ClimbComponent::OnInteractActorUpdated()
 		? Character->InteractionDetectorComp->GetInteractActor()
 		: nullptr;
 
-	if (!IsClimbing() || !InteractActor)
+	if (!IsClimbing() || !InteractActor || !IsClimbableInteractActor(InteractActor))
 	{
 		return;
 	}
@@ -128,6 +171,8 @@ void UNN_ClimbComponent::BeginClimb(UNN_InteractObjectBase* InteractObject)
 
 	ApplyInitialAttachment(InteractObject->SpawnedActor);
 	Character->RequestChangeCharacterState(ENN_CharacterState::ECS_Climb);
+	SetComponentTickEnabled(true);
+	UpdateLadderAnimState();
 }
 
 void UNN_ClimbComponent::RequestClimbUp()
@@ -216,14 +261,14 @@ void UNN_ClimbComponent::HandleClimbUp()
 		return;
 	}
 
-	const float Scale = bClimbSpeedUp ? ClimbSpeedUpMultiplier : 1.0f;
 	const FVector ClimbUpVector = GetCurrentClimbUpVector();
 	if (ClimbUpVector.IsNearlyZero())
 	{
 		return;
 	}
 
-	Character->AddMovementInput(ClimbUpVector, Scale);
+	Character->AddMovementInput(ClimbUpVector, 1.0f);
+	UpdateLadderAnimState();
 }
 
 void UNN_ClimbComponent::HandleClimbDown()
@@ -234,14 +279,14 @@ void UNN_ClimbComponent::HandleClimbDown()
 		return;
 	}
 
-	const float Scale = bClimbSpeedUp ? ClimbSpeedUpMultiplier : 1.0f;
 	const FVector ClimbUpVector = GetCurrentClimbUpVector();
 	if (ClimbUpVector.IsNearlyZero())
 	{
 		return;
 	}
 
-	Character->AddMovementInput(-ClimbUpVector, Scale);
+	Character->AddMovementInput(-ClimbUpVector, 1.0f);
+	UpdateLadderAnimState();
 }
 
 void UNN_ClimbComponent::ClimbJump()
@@ -265,11 +310,65 @@ void UNN_ClimbComponent::ClimbSpeedUpOn()
 	}
 
 	bClimbSpeedUp = true;
+	ConfigureClimbMovement();
 }
 
 void UNN_ClimbComponent::ClimbSpeedUpOff()
 {
 	bClimbSpeedUp = false;
+	ConfigureClimbMovement();
+}
+
+void UNN_ClimbComponent::OnRep_ClimbSpeedUp()
+{
+	if (IsClimbing())
+	{
+		ConfigureClimbMovement();
+	}
+}
+
+void UNN_ClimbComponent::StopClimbVisualState()
+{
+	bClimbSpeedUp = false;
+	ClimbAnimPlayRate = 0.0f;
+	SetComponentTickEnabled(false);
+
+	if (UNN_CharacterAnimInstance* AnimInstance = GetCharacterAnimInstance())
+	{
+		AnimInstance->ResetClimbAnimState();
+	}
+}
+
+void UNN_ClimbComponent::OnReplicatedEnterClimb()
+{
+	SetComponentTickEnabled(true);
+	ConfigureClimbMovement();
+
+	if (UNN_CharacterAnimInstance* AnimInstance = GetCharacterAnimInstance())
+	{
+		AnimInstance->SetLocomotionMode(ENN_LocomotionMode::Ladder);
+	}
+
+	UpdateLadderAnimState();
+}
+
+void UNN_ClimbComponent::StopClimbState()
+{
+	StopClimbVisualState();
+	RestoreClimbMovementSettings();
+
+	ANN_CharacterBase* Character = GetOwnerCharacter();
+	if (!Character || !Character->HasAuthority())
+	{
+		return;
+	}
+
+	Character->RequestChangeCharacterState(ENN_CharacterState::ECS_Default);
+
+	if (UCharacterMovementComponent* MovementComp = Character->GetCharacterMovement())
+	{
+		MovementComp->SetMovementMode(MOVE_Walking);
+	}
 }
 
 void UNN_ClimbComponent::EndClimb()
@@ -280,18 +379,20 @@ void UNN_ClimbComponent::EndClimb()
 		return;
 	}
 
-	if (Character->HasAuthority())
+	if (Character->HasAuthority() && Character->InteractionDetectorComp)
 	{
-		if (UNN_InteractObjectBase* InteractObject = ResolveCurrentInteractObject())
+		if (ANN_InteractActorBase* InteractActor = Character->InteractionDetectorComp->GetInteractActor())
 		{
 			FNN_InteractRequestContext RequestCtx;
 			RequestCtx.Instigator = Character;
 			RequestCtx.Key = Character->GetName();
-			InteractObject->EndInteract(&RequestCtx);
+			RequestCtx.EndReason = ENN_InteractEndReason::JumpExit;
+			InteractActor->TryExit(&RequestCtx);
+			return;
 		}
 	}
 
-	Character->RequestChangeCharacterState(ENN_CharacterState::ECS_Default);
+	StopClimbState();
 }
 
 FVector UNN_ClimbComponent::GetCurrentClimbUpVector() const
@@ -337,7 +438,7 @@ ANN_CharacterBase* UNN_ClimbComponent::GetOwnerCharacter() const
 	return Cast<ANN_CharacterBase>(GetOwner());
 }
 
-void UNN_ClimbComponent::ApplyInitialAttachment(const AActor* ClimbTarget) const
+void UNN_ClimbComponent::ApplyInitialAttachment(const AActor* ClimbTarget)
 {
 	ANN_CharacterBase* Character = GetOwnerCharacter();
 	if (!Character || !ClimbTarget)
@@ -354,8 +455,135 @@ void UNN_ClimbComponent::ApplyInitialAttachment(const AActor* ClimbTarget) const
 	if (UCharacterMovementComponent* MovementComp = Character->GetCharacterMovement())
 	{
 		MovementComp->StopMovementImmediately();
-		MovementComp->SetMovementMode(MOVE_Flying);
 	}
+
+	ConfigureClimbMovement();
+}
+
+float UNN_ClimbComponent::GetEffectiveMaxClimbSpeed() const
+{
+	return MaxClimbSpeed * (bClimbSpeedUp ? ClimbSpeedUpMultiplier : 1.0f);
+}
+
+void UNN_ClimbComponent::ConfigureClimbMovement()
+{
+	if (!IsClimbing())
+	{
+		return;
+	}
+
+	ANN_CharacterBase* Character = GetOwnerCharacter();
+	if (!Character)
+	{
+		return;
+	}
+
+	UCharacterMovementComponent* MovementComp = Character->GetCharacterMovement();
+	if (!MovementComp)
+	{
+		return;
+	}
+
+	if (!bHasCachedMovementSettings)
+	{
+		CachedMaxFlySpeed = MovementComp->MaxFlySpeed;
+		bHasCachedMovementSettings = true;
+	}
+
+	MovementComp->SetMovementMode(MOVE_Flying);
+	MovementComp->MaxFlySpeed = GetEffectiveMaxClimbSpeed();
+}
+
+void UNN_ClimbComponent::RestoreClimbMovementSettings()
+{
+	if (!bHasCachedMovementSettings)
+	{
+		return;
+	}
+
+	ANN_CharacterBase* Character = GetOwnerCharacter();
+	if (!Character)
+	{
+		return;
+	}
+
+	if (UCharacterMovementComponent* MovementComp = Character->GetCharacterMovement())
+	{
+		MovementComp->MaxFlySpeed = CachedMaxFlySpeed;
+	}
+
+	CachedMaxFlySpeed = 0.0f;
+	bHasCachedMovementSettings = false;
+}
+
+bool UNN_ClimbComponent::IsClimbingLadder() const
+{
+	if (!IsClimbing())
+	{
+		return false;
+	}
+
+	const UNN_InteractObjectBase* InteractObject = ResolveCurrentInteractObject();
+	return InteractObject && InteractObject->IsA<UNN_InteractLadderObject>();
+}
+
+float UNN_ClimbComponent::GetCurrentClimbSpeed() const
+{
+	const ANN_CharacterBase* Character = GetOwnerCharacter();
+	if (!Character)
+	{
+		return 0.0f;
+	}
+
+	const FVector ClimbUpVector = GetCurrentClimbUpVector();
+	if (ClimbUpVector.IsNearlyZero())
+	{
+		return 0.0f;
+	}
+
+	return FVector::DotProduct(Character->GetVelocity(), ClimbUpVector);
+}
+
+UNN_CharacterAnimInstance* UNN_ClimbComponent::GetCharacterAnimInstance() const
+{
+	const ANN_CharacterBase* Character = GetOwnerCharacter();
+	if (!Character)
+	{
+		return nullptr;
+	}
+
+	if (USkeletalMeshComponent* CharacterMesh = Character->GetMesh())
+	{
+		return Cast<UNN_CharacterAnimInstance>(CharacterMesh->GetAnimInstance());
+	}
+
+	return nullptr;
+}
+
+void UNN_ClimbComponent::UpdateLadderAnimState()
+{
+	UNN_CharacterAnimInstance* AnimInstance = GetCharacterAnimInstance();
+	if (!AnimInstance)
+	{
+		return;
+	}
+
+	if (!IsClimbingLadder())
+	{
+		ClimbAnimPlayRate = 0.0f;
+		if (AnimInstance->GetLocomotionMode() != ENN_LocomotionMode::Default || AnimInstance->IsClimbingLadder())
+		{
+			AnimInstance->ResetClimbAnimState();
+		}
+		return;
+	}
+
+	const float CurrentSpeed = GetCurrentClimbSpeed();
+	ClimbAnimPlayRate = MaxClimbSpeed > KINDA_SMALL_NUMBER
+		? FMath::Abs(CurrentSpeed) / MaxClimbSpeed
+		: 0.0f;
+
+	AnimInstance->SetLadderClimbAnimState(true, ClimbAnimPlayRate);
 }
 
 void UNN_ClimbComponent::ServerClimbJump_Implementation()

@@ -15,6 +15,7 @@
 #include "NoNamed/Character/NN_ClimbComponent.h"
 #include "NoNamed/Interact/NN_InteractActorBase.h"
 #include "NoNamed/Interact/NN_InteractObjectBase.h"
+#include "NoNamed/Character/NN_CharacterAnimInstance.h"
 #include "NoNamed/Item/NN_InventoryComponent.h"
 #include "NoNamed/Weapon/NN_WeaponObjectBase.h"
 #include "Net/UnrealNetwork.h"
@@ -78,7 +79,79 @@ void ANN_CharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
 
+	OnInteractSuccessSignature.AddUObject(this, &ANN_CharacterBase::OnInteractSuccess);
+	OnInteractEndSignature.AddUObject(this, &ANN_CharacterBase::OnInteractEnd);
+
+	if (InteractionDetectorComp)
+	{
+		InteractionDetectorComp->OnInteractActorChangedSignature.AddUObject(this,&ANN_CharacterBase::OnInteractActorReplicationChanged);
+	}
+
 	ApplyReplicatedVisualState();
+}
+
+void ANN_CharacterBase::OnInteractSuccess(const FNN_InteractResponseContext& ResponseCtx)
+{
+	SetLocomotionMode(ResponseCtx.LocomotionMode);
+
+	if (ResponseCtx.bUseAnimation && ResponseCtx.Montage)
+	{
+		PlayAnimMontage(ResponseCtx.Montage);
+	}
+
+	if (ResponseCtx.LocomotionMode == ENN_LocomotionMode::Ladder)
+	{
+		if (const ANN_InteractActorBase* InteractActor = Cast<ANN_InteractActorBase>(ResponseCtx.TargetActor))
+		{
+			if (UNN_InteractObjectBase* InteractObject = Cast<UNN_InteractObjectBase>(InteractActor->SourceObject))
+			{
+				if (ClimbComp)
+				{
+					ClimbComp->BeginClimb(InteractObject);
+				}
+			}
+		}
+	}
+}
+
+void ANN_CharacterBase::OnInteractEnd(const FNN_InteractResponseContext& ResponseCtx)
+{
+	if (ResponseCtx.bUseAnimation && ResponseCtx.Montage)
+	{
+		PlayAnimMontage(ResponseCtx.Montage);
+	}
+
+	if (ClimbComp && ResponseCtx.Type == ENN_InteractionType::Exit)
+	{
+		ClimbComp->StopClimbState();
+	}
+
+	SetLocomotionMode(ResponseCtx.LocomotionMode);
+}
+
+void ANN_CharacterBase::OnInteractActorReplicationChanged(const FNN_InteractActorChangedContext& Context)
+{
+	// TODO: need to validate specific interactor first, then execute
+	if (ClimbComp)
+	{
+		ClimbComp->HandleInteractActorReplicationChanged(Context);
+	}
+}
+
+void ANN_CharacterBase::ApplyLocomotionMode(ENN_LocomotionMode NewMode)
+{
+	if (USkeletalMeshComponent* CharacterMesh = GetMesh())
+	{
+		if (UNN_CharacterAnimInstance* AnimInstance = Cast<UNN_CharacterAnimInstance>(CharacterMesh->GetAnimInstance()))
+		{
+			AnimInstance->SetLocomotionMode(NewMode);
+		}
+	}
+}
+
+void ANN_CharacterBase::SetLocomotionMode(ENN_LocomotionMode NewMode)
+{
+	ApplyLocomotionMode(NewMode);
 }
 
 void ANN_CharacterBase::BindSourceObject(UNN_ObjectBase* InSourceObject)
@@ -182,10 +255,18 @@ void ANN_CharacterBase::OnRep_CharacterState()
 	switch (CharacterStateContext.CharacterState)
 	{
 	case ENN_CharacterState::ECS_Climb:
+		if (ClimbComp)
+		{
+			ClimbComp->OnReplicatedEnterClimb();
+		}
 		OnCharacterStateChangedSignature.Broadcast(CharacterStateContext.CharacterState);
 		break;
-		
+
 	case ENN_CharacterState::ECS_Default:
+		if (ClimbComp)
+		{
+			ClimbComp->StopClimbVisualState();
+		}
 		OnCharacterStateChangedSignature.Broadcast(CharacterStateContext.CharacterState);
 		break;
 
